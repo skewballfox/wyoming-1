@@ -1,0 +1,112 @@
+---
+openapi: "3.2.0"
+info:
+  title: 'Wyoming Protocol: Wake word detection'
+  version: '1.0.0'
+  description: |-
+    Detection of wake words in audio streams.
+    See README.md in this directory for the conventions.
+components:
+  mediaTypes:
+    WakeStream:
+      description: 'Stream of events, not including binary payloads.'
+      itemSchema:
+        $ref: '#/components/schemas/WakeEvent'
+  schemas:
+    WakeEvent:
+      description: 'Any event of this group, or that is used together with it.'
+      oneOf:
+        - $ref: '#/components/schemas/Detection'
+        - $ref: '#/components/schemas/Detect'
+        - $ref: '#/components/schemas/NotDetected'
+        - $ref: 'audio.yaml#/components/schemas/AudioStart'
+        - $ref: 'audio.yaml#/components/schemas/AudioChunk'
+        - $ref: 'audio.yaml#/components/schemas/AudioStop'
+        - $ref: 'info.yaml#/components/schemas/Describe'
+        - $ref: 'info.yaml#/components/schemas/SelectProgram'
+        - $ref: 'info.yaml#/components/schemas/Info'
+        - $ref: 'common.yaml#/components/schemas/Error'
+      discriminator:
+        propertyName: type
+        mapping:
+          detection: '#/components/schemas/Detection'
+          detect: '#/components/schemas/Detect'
+          not-detected: '#/components/schemas/NotDetected'
+          audio-start: 'audio.yaml#/components/schemas/AudioStart'
+          audio-chunk: 'audio.yaml#/components/schemas/AudioChunk'
+          audio-stop: 'audio.yaml#/components/schemas/AudioStop'
+          describe: 'info.yaml#/components/schemas/Describe'
+          select-program: 'info.yaml#/components/schemas/SelectProgram'
+          info: 'info.yaml#/components/schemas/Info'
+          error: 'common.yaml#/components/schemas/Error'
+    Detection:
+      description: 'Wake word was detected.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: detection
+        data:
+          $ref: '#/components/schemas/DetectionData'
+      required: [type]
+    DetectionData:
+      description: 'Data of the detection event.'
+      type: object
+      properties:
+        name:
+          description: 'Name of model.'
+          type: [string, 'null']
+        timestamp:
+          description: 'Timestamp of audio chunk with detection'
+          type: [integer, 'null']
+        speaker:
+          description: 'Name of speaker.'
+          type: [string, 'null']
+        context:
+          description: 'Context for next interaction.'
+          type: object
+          additionalProperties: true
+    Detect:
+      description: |-
+        Wake word detection request.
+
+        Followed by AudioStart, AudioChunk+, AudioStop
+      type: object
+      properties:
+        type:
+          type: string
+          const: detect
+        data:
+          $ref: '#/components/schemas/DetectData'
+      required: [type]
+    DetectData:
+      description: 'Data of the detect event.'
+      type: object
+      properties:
+        names:
+          description: 'Names of models to detect (None = any).'
+          type: [array, 'null']
+          items:
+            type: string
+        context:
+          description: 'Context from previous interactions.'
+          type: object
+          additionalProperties: true
+    NotDetected:
+      description: 'Audio stream ended before wake word was detected.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: not-detected
+        data:
+          $ref: '#/components/schemas/NotDetectedData'
+      required: [type]
+    NotDetectedData:
+      description: 'Data of the not-detected event.'
+      type: object
+      properties:
+        context:
+          description: 'Context for next interaction.'
+          type: object
+          additionalProperties: true

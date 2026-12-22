@@ -1,0 +1,154 @@
+---
+openapi: "3.2.0"
+info:
+  title: 'Wyoming Protocol: Text to speech'
+  version: '1.0.0'
+  description: |-
+    Synthesis of audio from text.
+    See README.md in this directory for the conventions.
+components:
+  mediaTypes:
+    TtsStream:
+      description: 'Stream of events, not including binary payloads.'
+      itemSchema:
+        $ref: '#/components/schemas/TtsEvent'
+  schemas:
+    TtsEvent:
+      description: 'Any event of this group, or that is used together with it.'
+      oneOf:
+        - $ref: '#/components/schemas/Synthesize'
+        - $ref: '#/components/schemas/SynthesizeStart'
+        - $ref: '#/components/schemas/SynthesizeChunk'
+        - $ref: '#/components/schemas/SynthesizeStop'
+        - $ref: '#/components/schemas/SynthesizeStopped'
+        - $ref: 'audio.yaml#/components/schemas/AudioStart'
+        - $ref: 'audio.yaml#/components/schemas/AudioChunk'
+        - $ref: 'audio.yaml#/components/schemas/AudioStop'
+        - $ref: 'info.yaml#/components/schemas/Describe'
+        - $ref: 'info.yaml#/components/schemas/SelectProgram'
+        - $ref: 'info.yaml#/components/schemas/Info'
+        - $ref: 'common.yaml#/components/schemas/Error'
+      discriminator:
+        propertyName: type
+        mapping:
+          synthesize: '#/components/schemas/Synthesize'
+          synthesize-start: '#/components/schemas/SynthesizeStart'
+          synthesize-chunk: '#/components/schemas/SynthesizeChunk'
+          synthesize-stop: '#/components/schemas/SynthesizeStop'
+          synthesize-stopped: '#/components/schemas/SynthesizeStopped'
+          audio-start: 'audio.yaml#/components/schemas/AudioStart'
+          audio-chunk: 'audio.yaml#/components/schemas/AudioChunk'
+          audio-stop: 'audio.yaml#/components/schemas/AudioStop'
+          describe: 'info.yaml#/components/schemas/Describe'
+          select-program: 'info.yaml#/components/schemas/SelectProgram'
+          info: 'info.yaml#/components/schemas/Info'
+          error: 'common.yaml#/components/schemas/Error'
+    SynthesizeTextFormat:
+      description: 'Format of text to synthesize.'
+      type: string
+      oneOf:
+        - const: text
+        - const: ssml
+    SynthesizeVoice:
+      description: 'Information about the desired voice for synthesis.'
+      type: object
+      properties:
+        name:
+          description: 'Voice name from tts info.'
+          type: string
+        language:
+          description: 'Language of the text (selects a voice if name is not set).'
+          type: string
+        speaker:
+          description: 'Voice speaker from tts info.'
+          type: string
+    Synthesize:
+      description: 'Request to synthesize audio from text.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: synthesize
+        data:
+          $ref: '#/components/schemas/SynthesizeData'
+      required: [type, data]
+    SynthesizeData:
+      description: 'Data of the synthesize event.'
+      type: object
+      properties:
+        text:
+          description: 'Text to synthesize.'
+          type: string
+        voice:
+          description: 'Voice to use during synthesis.'
+          $ref: '#/components/schemas/SynthesizeVoice'
+        text_format:
+          description: 'Format of text.'
+          anyOf:
+            - $ref: '#/components/schemas/SynthesizeTextFormat'
+            - type: string
+        context:
+          description: 'Context from previous interactions.'
+          type: object
+          additionalProperties: true
+      required: [text]
+    SynthesizeStart:
+      description: 'Start of streaming request to synthesize audio from text.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: synthesize-start
+        data:
+          $ref: '#/components/schemas/SynthesizeStartData'
+      required: [type]
+    SynthesizeStartData:
+      description: 'Data of the synthesize-start event.'
+      type: object
+      properties:
+        voice:
+          description: 'Voice to use during synthesis.'
+          $ref: '#/components/schemas/SynthesizeVoice'
+        text_format:
+          description: 'Format of text.'
+          anyOf:
+            - $ref: '#/components/schemas/SynthesizeTextFormat'
+            - type: string
+        context:
+          description: 'Context from previous interactions.'
+          type: object
+          additionalProperties: true
+    SynthesizeChunk:
+      description: 'Text chunk from streaming request to synthesize audio from text.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: synthesize-chunk
+        data:
+          $ref: '#/components/schemas/SynthesizeChunkData'
+      required: [type, data]
+    SynthesizeChunkData:
+      description: 'Data of the synthesize-chunk event.'
+      type: object
+      properties:
+        text:
+          description: 'Chunk of text to synthesize.'
+          type: string
+      required: [text]
+    SynthesizeStop:
+      description: 'End of streaming request to synthesize audio from text.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: synthesize-stop
+      required: [type]
+    SynthesizeStopped:
+      description: 'End of streaming response to streaming request.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: synthesize-stopped
+      required: [type]

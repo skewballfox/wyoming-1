@@ -1,0 +1,135 @@
+---
+openapi: "3.2.0"
+info:
+  title: 'Wyoming Protocol: Intent handling'
+  version: '1.0.0'
+  description: |-
+    Handling of recognized intents, or of text.
+    See README.md in this directory for the conventions.
+components:
+  mediaTypes:
+    HandleStream:
+      description: 'Stream of events, not including binary payloads.'
+      itemSchema:
+        $ref: '#/components/schemas/HandleEvent'
+  schemas:
+    HandleEvent:
+      description: 'Any event of this group, or that is used together with it.'
+      oneOf:
+        - $ref: '#/components/schemas/Handled'
+        - $ref: '#/components/schemas/NotHandled'
+        - $ref: '#/components/schemas/HandledStart'
+        - $ref: '#/components/schemas/HandledChunk'
+        - $ref: '#/components/schemas/HandledStop'
+        - $ref: 'intent.yaml#/components/schemas/Intent'
+        - $ref: 'asr.yaml#/components/schemas/Transcript'
+        - $ref: 'info.yaml#/components/schemas/Describe'
+        - $ref: 'info.yaml#/components/schemas/SelectProgram'
+        - $ref: 'info.yaml#/components/schemas/Info'
+        - $ref: 'common.yaml#/components/schemas/Error'
+      discriminator:
+        propertyName: type
+        mapping:
+          handled: '#/components/schemas/Handled'
+          not-handled: '#/components/schemas/NotHandled'
+          handled-start: '#/components/schemas/HandledStart'
+          handled-chunk: '#/components/schemas/HandledChunk'
+          handled-stop: '#/components/schemas/HandledStop'
+          intent: 'intent.yaml#/components/schemas/Intent'
+          transcript: 'asr.yaml#/components/schemas/Transcript'
+          describe: 'info.yaml#/components/schemas/Describe'
+          select-program: 'info.yaml#/components/schemas/SelectProgram'
+          info: 'info.yaml#/components/schemas/Info'
+          error: 'common.yaml#/components/schemas/Error'
+    Handled:
+      description: 'Result of successful intent handling.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: handled
+        data:
+          $ref: '#/components/schemas/HandledData'
+      required: [type]
+    HandledData:
+      description: 'Data of the handled event.'
+      type: object
+      properties:
+        text:
+          description: 'Human-readable response.'
+          type: string
+        context:
+          description: 'Context for next interaction.'
+          type: object
+          additionalProperties: true
+        continue_conversation:
+          description: 'True if the client should listen for a response without a wake word.'
+          type: boolean
+        acknowledge:
+          description: 'True if a short sound is enough instead of speaking the text.'
+          type: boolean
+    NotHandled:
+      description: 'Result of intent handling failure.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: not-handled
+        data:
+          $ref: '#/components/schemas/NotHandledData'
+      required: [type]
+    NotHandledData:
+      description: 'Data of the not-handled event.'
+      type: object
+      properties:
+        text:
+          description: 'Human-readable response.'
+          type: string
+        context:
+          description: 'Context for next interaction.'
+          type: object
+          additionalProperties: true
+    HandledStart:
+      description: 'Start of streaming result of successful intent handling.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: handled-start
+        data:
+          $ref: '#/components/schemas/HandledStartData'
+      required: [type]
+    HandledStartData:
+      description: 'Data of the handled-start event.'
+      type: object
+      properties:
+        context:
+          description: 'Context for next interaction.'
+          type: object
+          additionalProperties: true
+    HandledChunk:
+      description: 'Response chunk of streaming result of successful intent handling.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: handled-chunk
+        data:
+          $ref: '#/components/schemas/HandledChunkData'
+      required: [type, data]
+    HandledChunkData:
+      description: 'Data of the handled-chunk event.'
+      type: object
+      properties:
+        text:
+          description: 'Chunk of response text.'
+          type: string
+      required: [text]
+    HandledStop:
+      description: 'End of streaming result of successful intent handling.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: handled-stop
+      required: [type]

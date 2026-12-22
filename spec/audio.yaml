@@ -1,0 +1,118 @@
+---
+openapi: "3.2.0"
+info:
+  title: 'Wyoming Protocol: Audio'
+  version: '1.0.0'
+  description: |-
+    Audio streams, which are shared by several groups, and audio output.
+    See README.md in this directory for the conventions.
+components:
+  mediaTypes:
+    AudioStream:
+      description: 'Stream of events, not including binary payloads.'
+      itemSchema:
+        $ref: '#/components/schemas/AudioEvent'
+  schemas:
+    AudioEvent:
+      description: 'Any event of this group, or that is used together with it.'
+      oneOf:
+        - $ref: '#/components/schemas/AudioChunk'
+        - $ref: '#/components/schemas/AudioStart'
+        - $ref: '#/components/schemas/AudioStop'
+        - $ref: '#/components/schemas/Played'
+        - $ref: 'info.yaml#/components/schemas/Describe'
+        - $ref: 'info.yaml#/components/schemas/SelectProgram'
+        - $ref: 'info.yaml#/components/schemas/Info'
+        - $ref: 'common.yaml#/components/schemas/Error'
+      discriminator:
+        propertyName: type
+        mapping:
+          audio-chunk: '#/components/schemas/AudioChunk'
+          audio-start: '#/components/schemas/AudioStart'
+          audio-stop: '#/components/schemas/AudioStop'
+          played: '#/components/schemas/Played'
+          describe: 'info.yaml#/components/schemas/Describe'
+          select-program: 'info.yaml#/components/schemas/SelectProgram'
+          info: 'info.yaml#/components/schemas/Info'
+          error: 'common.yaml#/components/schemas/Error'
+    AudioFormat:
+      description: 'Base class for events with audio format information.'
+      type: object
+      properties:
+        rate:
+          description: 'Hertz'
+          type: integer
+        width:
+          description: 'Bytes'
+          type: integer
+        channels:
+          description: 'Mono = 1'
+          type: integer
+      required: [rate, width, channels]
+    AudioChunk:
+      description: 'Chunk of raw PCM audio.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: audio-chunk
+        data:
+          $ref: '#/components/schemas/AudioChunkData'
+      required: [type, data]
+      x-payload:
+        name: audio
+        description: 'Raw audio'
+        required: true
+    AudioChunkData:
+      description: 'Data of the audio-chunk event.'
+      allOf:
+        - $ref: '#/components/schemas/AudioFormat'
+        - type: object
+          properties:
+            timestamp:
+              description: 'Milliseconds'
+              type: [integer, 'null']
+    AudioStart:
+      description: 'Audio stream has started.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: audio-start
+        data:
+          $ref: '#/components/schemas/AudioStartData'
+      required: [type, data]
+    AudioStartData:
+      description: 'Data of the audio-start event.'
+      allOf:
+        - $ref: '#/components/schemas/AudioFormat'
+        - type: object
+          properties:
+            timestamp:
+              description: 'Milliseconds'
+              type: [integer, 'null']
+    AudioStop:
+      description: 'Audio stream has stopped.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: audio-stop
+        data:
+          $ref: '#/components/schemas/AudioStopData'
+      required: [type]
+    AudioStopData:
+      description: 'Data of the audio-stop event.'
+      type: object
+      properties:
+        timestamp:
+          description: 'Milliseconds'
+          type: [integer, 'null']
+    Played:
+      description: 'Audio has finished playing.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: played
+      required: [type]

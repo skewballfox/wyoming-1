@@ -1,0 +1,130 @@
+---
+openapi: "3.2.0"
+info:
+  title: 'Wyoming Protocol: Timers'
+  version: '1.0.0'
+  description: |-
+    Status of voice timers.
+    See README.md in this directory for the conventions.
+components:
+  mediaTypes:
+    TimerStream:
+      description: 'Stream of events, not including binary payloads.'
+      itemSchema:
+        $ref: '#/components/schemas/TimerEvent'
+  schemas:
+    TimerEvent:
+      description: 'Any event of this group, or that is used together with it.'
+      oneOf:
+        - $ref: '#/components/schemas/TimerStarted'
+        - $ref: '#/components/schemas/TimerUpdated'
+        - $ref: '#/components/schemas/TimerCancelled'
+        - $ref: '#/components/schemas/TimerFinished'
+        - $ref: 'info.yaml#/components/schemas/Describe'
+        - $ref: 'info.yaml#/components/schemas/SelectProgram'
+        - $ref: 'info.yaml#/components/schemas/Info'
+        - $ref: 'common.yaml#/components/schemas/Error'
+      discriminator:
+        propertyName: type
+        mapping:
+          timer-started: '#/components/schemas/TimerStarted'
+          timer-updated: '#/components/schemas/TimerUpdated'
+          timer-cancelled: '#/components/schemas/TimerCancelled'
+          timer-finished: '#/components/schemas/TimerFinished'
+          describe: 'info.yaml#/components/schemas/Describe'
+          select-program: 'info.yaml#/components/schemas/SelectProgram'
+          info: 'info.yaml#/components/schemas/Info'
+          error: 'common.yaml#/components/schemas/Error'
+    TimerStarted:
+      description: 'New timer was started.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: timer-started
+        data:
+          $ref: '#/components/schemas/TimerStartedData'
+      required: [type, data]
+    TimerStartedData:
+      description: 'Data of the timer-started event.'
+      type: object
+      properties:
+        id:
+          description: 'Unique id of timer.'
+          type: string
+        total_seconds:
+          description: 'Total number of seconds the timer will run for.'
+          type: integer
+        name:
+          description: 'Optional name provided by user.'
+          type: string
+        start_hours:
+          description: 'Number of hours users requested the timer to run for.'
+          type: integer
+        start_minutes:
+          description: 'Number of minutes users requested the timer to run for.'
+          type: integer
+        start_seconds:
+          description: 'Number of seconds users requested the timer to run for.'
+          type: integer
+      required: [id, total_seconds]
+    TimerUpdated:
+      description: 'Existing timer was paused, resumed, or had time added or removed.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: timer-updated
+        data:
+          $ref: '#/components/schemas/TimerUpdatedData'
+      required: [type, data]
+    TimerUpdatedData:
+      description: 'Data of the timer-updated event.'
+      type: object
+      properties:
+        id:
+          description: 'Unique id of timer.'
+          type: string
+        is_active:
+          description: 'True if timer is running.'
+          type: boolean
+        total_seconds:
+          description: 'Number of seconds left on the timer.'
+          type: integer
+      required: [id, is_active, total_seconds]
+    TimerCancelled:
+      description: 'Existing timer was cancelled.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: timer-cancelled
+        data:
+          $ref: '#/components/schemas/TimerCancelledData'
+      required: [type, data]
+    TimerCancelledData:
+      description: 'Data of the timer-cancelled event.'
+      type: object
+      properties:
+        id:
+          description: 'Unique id of timer.'
+          type: string
+      required: [id]
+    TimerFinished:
+      description: 'Existing timer finished without being cancelled.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: timer-finished
+        data:
+          $ref: '#/components/schemas/TimerFinishedData'
+      required: [type, data]
+    TimerFinishedData:
+      description: 'Data of the timer-finished event.'
+      type: object
+      properties:
+        id:
+          description: 'Unique id of timer.'
+          type: string
+      required: [id]

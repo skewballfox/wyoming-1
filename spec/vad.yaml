@@ -1,0 +1,73 @@
+---
+openapi: "3.2.0"
+info:
+  title: 'Wyoming Protocol: Voice activity detection'
+  version: '1.0.0'
+  description: |-
+    Detection of speech in audio streams.
+    See README.md in this directory for the conventions.
+components:
+  mediaTypes:
+    VadStream:
+      description: 'Stream of events, not including binary payloads.'
+      itemSchema:
+        $ref: '#/components/schemas/VadEvent'
+  schemas:
+    VadEvent:
+      description: 'Any event of this group, or that is used together with it.'
+      oneOf:
+        - $ref: '#/components/schemas/VoiceStarted'
+        - $ref: '#/components/schemas/VoiceStopped'
+        - $ref: 'audio.yaml#/components/schemas/AudioStart'
+        - $ref: 'audio.yaml#/components/schemas/AudioChunk'
+        - $ref: 'audio.yaml#/components/schemas/AudioStop'
+        - $ref: 'info.yaml#/components/schemas/Describe'
+        - $ref: 'info.yaml#/components/schemas/SelectProgram'
+        - $ref: 'info.yaml#/components/schemas/Info'
+        - $ref: 'common.yaml#/components/schemas/Error'
+      discriminator:
+        propertyName: type
+        mapping:
+          voice-started: '#/components/schemas/VoiceStarted'
+          voice-stopped: '#/components/schemas/VoiceStopped'
+          audio-start: 'audio.yaml#/components/schemas/AudioStart'
+          audio-chunk: 'audio.yaml#/components/schemas/AudioChunk'
+          audio-stop: 'audio.yaml#/components/schemas/AudioStop'
+          describe: 'info.yaml#/components/schemas/Describe'
+          select-program: 'info.yaml#/components/schemas/SelectProgram'
+          info: 'info.yaml#/components/schemas/Info'
+          error: 'common.yaml#/components/schemas/Error'
+    VoiceStarted:
+      description: 'User has started speaking.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: voice-started
+        data:
+          $ref: '#/components/schemas/VoiceStartedData'
+      required: [type]
+    VoiceStartedData:
+      description: 'Data of the voice-started event.'
+      type: object
+      properties:
+        timestamp:
+          description: 'Milliseconds'
+          type: [integer, 'null']
+    VoiceStopped:
+      description: 'User has stopped speaking.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: voice-stopped
+        data:
+          $ref: '#/components/schemas/VoiceStoppedData'
+      required: [type]
+    VoiceStoppedData:
+      description: 'Data of the voice-stopped event.'
+      type: object
+      properties:
+        timestamp:
+          description: 'Milliseconds'
+          type: [integer, 'null']

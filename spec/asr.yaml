@@ -1,0 +1,176 @@
+---
+openapi: "3.2.0"
+info:
+  title: 'Wyoming Protocol: Speech to text'
+  version: '1.0.0'
+  description: |-
+    Transcription of audio streams.
+    See README.md in this directory for the conventions.
+components:
+  mediaTypes:
+    AsrStream:
+      description: 'Stream of events, not including binary payloads.'
+      itemSchema:
+        $ref: '#/components/schemas/AsrEvent'
+  schemas:
+    AsrEvent:
+      description: 'Any event of this group, or that is used together with it.'
+      oneOf:
+        - $ref: '#/components/schemas/Transcript'
+        - $ref: '#/components/schemas/Transcribe'
+        - $ref: '#/components/schemas/TranscriptStart'
+        - $ref: '#/components/schemas/TranscriptChunk'
+        - $ref: '#/components/schemas/TranscriptStop'
+        - $ref: 'audio.yaml#/components/schemas/AudioStart'
+        - $ref: 'audio.yaml#/components/schemas/AudioChunk'
+        - $ref: 'audio.yaml#/components/schemas/AudioStop'
+        - $ref: 'info.yaml#/components/schemas/Describe'
+        - $ref: 'info.yaml#/components/schemas/SelectProgram'
+        - $ref: 'info.yaml#/components/schemas/Info'
+        - $ref: 'common.yaml#/components/schemas/Error'
+      discriminator:
+        propertyName: type
+        mapping:
+          transcript: '#/components/schemas/Transcript'
+          transcribe: '#/components/schemas/Transcribe'
+          transcript-start: '#/components/schemas/TranscriptStart'
+          transcript-chunk: '#/components/schemas/TranscriptChunk'
+          transcript-stop: '#/components/schemas/TranscriptStop'
+          audio-start: 'audio.yaml#/components/schemas/AudioStart'
+          audio-chunk: 'audio.yaml#/components/schemas/AudioChunk'
+          audio-stop: 'audio.yaml#/components/schemas/AudioStop'
+          describe: 'info.yaml#/components/schemas/Describe'
+          select-program: 'info.yaml#/components/schemas/SelectProgram'
+          info: 'info.yaml#/components/schemas/Info'
+          error: 'common.yaml#/components/schemas/Error'
+    VadSensitivity:
+      description: 'How quickly the end of a voice command is detected.'
+      type: string
+      oneOf:
+        - const: default
+        - const: relaxed
+        - const: aggressive
+    Transcript:
+      description: 'Transcription response from ASR system'
+      type: object
+      properties:
+        type:
+          type: string
+          const: transcript
+        data:
+          $ref: '#/components/schemas/TranscriptData'
+      required: [type, data]
+    TranscriptData:
+      description: 'Data of the transcript event.'
+      type: object
+      properties:
+        text:
+          description: 'Text transcription of spoken audio'
+          type: string
+        language:
+          description: 'Language of the text.'
+          type: string
+        context:
+          description: 'Context for next interaction.'
+          type: object
+          additionalProperties: true
+      required: [text]
+    Transcribe:
+      description: |-
+        Transcription request to ASR system.
+
+        Followed by AudioStart, AudioChunk+, AudioStop
+      type: object
+      properties:
+        type:
+          type: string
+          const: transcribe
+        data:
+          $ref: '#/components/schemas/TranscribeData'
+      required: [type]
+    TranscribeData:
+      description: 'Data of the transcribe event.'
+      type: object
+      properties:
+        name:
+          description: 'Name of ASR model to use'
+          type: string
+        language:
+          description: 'Language of spoken audio to follow'
+          type: string
+        context:
+          description: 'Context from previous interactions.'
+          type: object
+          additionalProperties: true
+        vad_sensitivity:
+          description: 'How quickly the end of a voice command is detected.'
+          anyOf:
+            - $ref: '#/components/schemas/VadSensitivity'
+            - type: string
+        transcript_names:
+          description: |-
+            Unique names that should bias the ASR transcription.
+
+            These take priority over terms.
+          type: array
+          items:
+            type: string
+        transcript_terms:
+          description: |-
+            Domain-specific terms that should bias the ASR transcription.
+
+            These are lower priority than names.
+          type: array
+          items:
+            type: string
+    TranscriptStart:
+      description: 'Streaming transcription response from ASR system'
+      type: object
+      properties:
+        type:
+          type: string
+          const: transcript-start
+        data:
+          $ref: '#/components/schemas/TranscriptStartData'
+      required: [type]
+    TranscriptStartData:
+      description: 'Data of the transcript-start event.'
+      type: object
+      properties:
+        language:
+          description: 'Language of the text.'
+          type: string
+        context:
+          description: 'Context for next interaction.'
+          type: object
+          additionalProperties: true
+    TranscriptChunk:
+      description: 'Streaming transcription response from ASR system'
+      type: object
+      properties:
+        type:
+          type: string
+          const: transcript-chunk
+        data:
+          $ref: '#/components/schemas/TranscriptChunkData'
+      required: [type, data]
+    TranscriptChunkData:
+      description: 'Data of the transcript-chunk event.'
+      type: object
+      properties:
+        text:
+          description: |-
+            Transcript so far, including text the ASR system may still revise.
+
+            Each chunk replaces the previous one instead of being appended to it, so a
+            chunk may correct words that an earlier chunk had already reported.
+          type: string
+      required: [text]
+    TranscriptStop:
+      description: 'End of streaming transcription response from ASR system'
+      type: object
+      properties:
+        type:
+          type: string
+          const: transcript-stop
+      required: [type]

@@ -1,0 +1,364 @@
+---
+openapi: "3.2.0"
+info:
+  title: 'Wyoming Protocol: Service information'
+  version: '1.0.0'
+  description: |-
+    Discovery of the services that a program provides, and their capabilities.
+    See README.md in this directory for the conventions.
+components:
+  mediaTypes:
+    InfoStream:
+      description: 'Stream of events, not including binary payloads.'
+      itemSchema:
+        $ref: '#/components/schemas/InfoEvent'
+  schemas:
+    InfoEvent:
+      description: 'Any event of this group, or that is used together with it.'
+      oneOf:
+        - $ref: '#/components/schemas/Describe'
+        - $ref: '#/components/schemas/SelectProgram'
+        - $ref: '#/components/schemas/Info'
+        - $ref: 'common.yaml#/components/schemas/Error'
+      discriminator:
+        propertyName: type
+        mapping:
+          describe: '#/components/schemas/Describe'
+          select-program: '#/components/schemas/SelectProgram'
+          info: '#/components/schemas/Info'
+          error: 'common.yaml#/components/schemas/Error'
+    Describe:
+      description: 'Request info message.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: describe
+      required: [type]
+    SelectProgram:
+      description: |-
+        Select which program handles this connection.
+
+        Sent by the client after connecting, before the first request event (e.g.,
+        describe/transcribe/synthesize/detect/recognize). Selects one of the
+        programs advertised in the info message by name for the lifetime of the
+        connection. The domain (asr, tts, ...) is implied by the request events
+        that follow, so ``name`` only needs to be unique within a domain.
+
+        If this event is not sent, the first program of each type in the info
+        message is used. Servers are expected to drop unrecognized events, so
+        sending this to a server that predates it is a no-op (the default program
+        is used).
+      type: object
+      properties:
+        type:
+          type: string
+          const: select-program
+        data:
+          $ref: '#/components/schemas/SelectProgramData'
+      required: [type, data]
+    SelectProgramData:
+      description: 'Data of the select-program event.'
+      type: object
+      properties:
+        name:
+          description: 'Name of the program to use (matches a program name in the info message).'
+          type: string
+      required: [name]
+    Attribution:
+      description: 'Attribution for an artifact.'
+      type: object
+      properties:
+        name:
+          description: 'Who made it.'
+          type: string
+        url:
+          description: 'Where it''s from.'
+          type: string
+      required: [name, url]
+    Artifact:
+      description: 'Information about a service, model, etc..'
+      type: object
+      properties:
+        name:
+          description: 'Name/id of artifact.'
+          type: string
+        attribution:
+          description: 'Who made the artifact and where it''s from.'
+          $ref: '#/components/schemas/Attribution'
+        installed:
+          description: 'True if the artifact is currently installed.'
+          type: boolean
+        description:
+          description: 'Human-readable description of the artifact.'
+          type: [string, 'null']
+        version:
+          description: 'Version of the artifact.'
+          type: [string, 'null']
+      required: [name, attribution, installed]
+    AsrModel:
+      description: 'Speech-to-text model.'
+      allOf:
+        - $ref: '#/components/schemas/Artifact'
+        - type: object
+          properties:
+            languages:
+              description: 'List of supported model languages.'
+              type: array
+              items:
+                type: string
+          required: [languages]
+    AsrProgram:
+      description: 'Speech-to-text service.'
+      allOf:
+        - $ref: '#/components/schemas/Artifact'
+        - type: object
+          properties:
+            models:
+              description: 'List of available models.'
+              type: array
+              items:
+                $ref: '#/components/schemas/AsrModel'
+            supports_transcript_streaming:
+              description: 'True if transcript streaming events are supported.'
+              type: boolean
+              default: false
+            requires_external_vad:
+              description: 'True if ASR program needs an external VAD to detect the end of voice commands.'
+              type: boolean
+              default: true
+            prefers_auto_gain_enabled:
+              description: 'True if input audio should adjust gain automatically for best results.'
+              type: boolean
+              default: true
+            prefers_noise_reduction_enabled:
+              description: 'True if input audio should apply noise reduction for best results.'
+              type: boolean
+              default: true
+          required: [models]
+    TtsVoiceSpeaker:
+      description: 'Individual speaker in a multi-speaker voice.'
+      type: object
+      properties:
+        name:
+          description: 'Name/id of speaker.'
+          type: string
+      required: [name]
+    TtsVoice:
+      description: 'Text-to-speech voice.'
+      allOf:
+        - $ref: '#/components/schemas/Artifact'
+        - type: object
+          properties:
+            languages:
+              description: 'List of languages available in the voice.'
+              type: array
+              items:
+                type: string
+            speakers:
+              description: 'List of individual speakers in the voice.'
+              type: [array, 'null']
+              items:
+                $ref: '#/components/schemas/TtsVoiceSpeaker'
+          required: [languages]
+    TtsProgram:
+      description: 'Text-to-speech service.'
+      allOf:
+        - $ref: '#/components/schemas/Artifact'
+        - type: object
+          properties:
+            voices:
+              description: 'List of available voices.'
+              type: array
+              items:
+                $ref: '#/components/schemas/TtsVoice'
+            supports_synthesize_streaming:
+              description: 'True if synthesize text streaming events are supported.'
+              type: boolean
+              default: false
+          required: [voices]
+    HandleModel:
+      description: 'Intent handling model.'
+      allOf:
+        - $ref: '#/components/schemas/Artifact'
+        - type: object
+          properties:
+            languages:
+              description: 'List of supported languages in the model.'
+              type: array
+              items:
+                type: string
+          required: [languages]
+    HandleProgram:
+      description: 'Intent handling service.'
+      allOf:
+        - $ref: '#/components/schemas/Artifact'
+        - type: object
+          properties:
+            models:
+              description: 'List of available models.'
+              type: array
+              items:
+                $ref: '#/components/schemas/HandleModel'
+            supports_handled_streaming:
+              description: 'True if handled response streaming events are supported.'
+              type: boolean
+              default: false
+            supports_home_control:
+              description: 'True if the service may execute home control actions during handling.'
+              type: boolean
+              default: false
+          required: [models]
+    WakeModel:
+      description: 'Wake word detection model.'
+      allOf:
+        - $ref: '#/components/schemas/Artifact'
+        - type: object
+          properties:
+            languages:
+              description: 'List of languages supported by the model.'
+              type: array
+              items:
+                type: string
+            phrase:
+              description: 'Wake up phrase used by the model.'
+              type: [string, 'null']
+          required: [languages]
+    WakeProgram:
+      description: 'Wake word detection service.'
+      allOf:
+        - $ref: '#/components/schemas/Artifact'
+        - type: object
+          properties:
+            models:
+              description: 'List of available models.'
+              type: array
+              items:
+                $ref: '#/components/schemas/WakeModel'
+          required: [models]
+    IntentModel:
+      description: 'Intent recognition model.'
+      allOf:
+        - $ref: '#/components/schemas/Artifact'
+        - type: object
+          properties:
+            languages:
+              description: 'List of languages supported by the model.'
+              type: array
+              items:
+                type: string
+          required: [languages]
+    IntentProgram:
+      description: 'Intent recognition service.'
+      allOf:
+        - $ref: '#/components/schemas/Artifact'
+        - type: object
+          properties:
+            models:
+              description: 'List of available models.'
+              type: array
+              items:
+                $ref: '#/components/schemas/IntentModel'
+          required: [models]
+    Satellite:
+      description: 'Satellite information.'
+      allOf:
+        - $ref: '#/components/schemas/Artifact'
+        - type: object
+          properties:
+            area:
+              description: 'Name of the area the satellite is in.'
+              type: [string, 'null']
+            has_vad:
+              description: 'True if a local VAD will be used to detect the end of voice commands.'
+              type: [boolean, 'null']
+            active_wake_words:
+              description: 'Wake words that are currently being listened for.'
+              type: [array, 'null']
+              items:
+                type: string
+            max_active_wake_words:
+              description: 'Maximum number of local wake words that can be run simultaneously.'
+              type: [integer, 'null']
+            supports_trigger:
+              description: 'Satellite supports remotely triggering pipeline runs.'
+              type: [boolean, 'null']
+    MicProgram:
+      description: 'Microphone information.'
+      allOf:
+        - $ref: '#/components/schemas/Artifact'
+        - type: object
+          properties:
+            mic_format:
+              description: 'Input audio format.'
+              $ref: 'audio.yaml#/components/schemas/AudioFormat'
+          required: [mic_format]
+    SndProgram:
+      description: 'Sound output information.'
+      allOf:
+        - $ref: '#/components/schemas/Artifact'
+        - type: object
+          properties:
+            snd_format:
+              description: 'Output audio format.'
+              $ref: 'audio.yaml#/components/schemas/AudioFormat'
+          required: [snd_format]
+    Info:
+      description: 'Response to describe message with information about available services, models, etc.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: info
+        data:
+          $ref: '#/components/schemas/InfoData'
+      required: [type]
+    InfoData:
+      description: 'Data of the info event.'
+      type: object
+      properties:
+        asr:
+          description: 'Speech-to-text services.'
+          type: array
+          items:
+            $ref: '#/components/schemas/AsrProgram'
+          default: []
+        tts:
+          description: 'Text-to-speech services.'
+          type: array
+          items:
+            $ref: '#/components/schemas/TtsProgram'
+          default: []
+        handle:
+          description: 'Intent handling services.'
+          type: array
+          items:
+            $ref: '#/components/schemas/HandleProgram'
+          default: []
+        intent:
+          description: 'Intent recognition services.'
+          type: array
+          items:
+            $ref: '#/components/schemas/IntentProgram'
+          default: []
+        wake:
+          description: 'Wake word detection services.'
+          type: array
+          items:
+            $ref: '#/components/schemas/WakeProgram'
+          default: []
+        mic:
+          description: 'Audio input services.'
+          type: array
+          items:
+            $ref: '#/components/schemas/MicProgram'
+          default: []
+        snd:
+          description: 'Audio output services.'
+          type: array
+          items:
+            $ref: '#/components/schemas/SndProgram'
+          default: []
+        satellite:
+          description: 'Satellite information.'
+          $ref: '#/components/schemas/Satellite'

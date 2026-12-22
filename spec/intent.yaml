@@ -1,0 +1,172 @@
+---
+openapi: "3.2.0"
+info:
+  title: 'Wyoming Protocol: Intent recognition'
+  version: '1.0.0'
+  description: |-
+    Recognition of intents from text.
+    See README.md in this directory for the conventions.
+components:
+  mediaTypes:
+    IntentStream:
+      description: 'Stream of events, not including binary payloads.'
+      itemSchema:
+        $ref: '#/components/schemas/IntentEvent'
+  schemas:
+    IntentEvent:
+      description: 'Any event of this group, or that is used together with it.'
+      oneOf:
+        - $ref: '#/components/schemas/Recognize'
+        - $ref: '#/components/schemas/Intent'
+        - $ref: '#/components/schemas/NotRecognized'
+        - $ref: '#/components/schemas/IntentsStart'
+        - $ref: '#/components/schemas/IntentsStop'
+        - $ref: 'info.yaml#/components/schemas/Describe'
+        - $ref: 'info.yaml#/components/schemas/SelectProgram'
+        - $ref: 'info.yaml#/components/schemas/Info'
+        - $ref: 'common.yaml#/components/schemas/Error'
+      discriminator:
+        propertyName: type
+        mapping:
+          recognize: '#/components/schemas/Recognize'
+          intent: '#/components/schemas/Intent'
+          not-recognized: '#/components/schemas/NotRecognized'
+          intents-start: '#/components/schemas/IntentsStart'
+          intents-stop: '#/components/schemas/IntentsStop'
+          describe: 'info.yaml#/components/schemas/Describe'
+          select-program: 'info.yaml#/components/schemas/SelectProgram'
+          info: 'info.yaml#/components/schemas/Info'
+          error: 'common.yaml#/components/schemas/Error'
+    Entity:
+      description: 'Named entity with a value.'
+      type: object
+      properties:
+        name:
+          type: string
+        value:
+          description: 'Value of any type.'
+      required: [name]
+    Recognize:
+      description: 'Request to recognize an event from text.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: recognize
+        data:
+          $ref: '#/components/schemas/RecognizeData'
+      required: [type, data]
+    RecognizeData:
+      description: 'Data of the recognize event.'
+      type: object
+      properties:
+        text:
+          description: 'Text with intent in natural language.'
+          type: string
+        context:
+          description: 'Context from previous interactions.'
+          type: object
+          additionalProperties: true
+      required: [text]
+    Intent:
+      description: 'Result of successful intent recognition.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: intent
+        data:
+          $ref: '#/components/schemas/IntentData'
+      required: [type, data]
+    IntentData:
+      description: 'Data of the intent event.'
+      type: object
+      properties:
+        name:
+          description: 'Name of intent.'
+          type: string
+        entities:
+          description: 'Named entities with values.'
+          type: array
+          items:
+            $ref: '#/components/schemas/Entity'
+          minItems: 1
+        text:
+          description: 'Human-readable response.'
+          type: string
+        context:
+          description: 'Context for next interaction.'
+          type: object
+          additionalProperties: true
+      required: [name]
+    NotRecognized:
+      description: 'Result of intent recognition failure.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: not-recognized
+        data:
+          $ref: '#/components/schemas/NotRecognizedData'
+      required: [type]
+    NotRecognizedData:
+      description: 'Data of the not-recognized event.'
+      type: object
+      properties:
+        text:
+          description: 'Human-readable response.'
+          type: string
+        context:
+          description: 'Context for next interaction.'
+          type: object
+          additionalProperties: true
+    IntentsStart:
+      description: |-
+        Start of one or more intents.
+
+        Event flow:
+        intents-start
+        intent
+        [intent]...
+        intents-stop
+      type: object
+      properties:
+        type:
+          type: string
+          const: intents-start
+        data:
+          $ref: '#/components/schemas/IntentsStartData'
+      required: [type]
+    IntentsStartData:
+      description: 'Data of the intents-start event.'
+      type: object
+      properties:
+        context:
+          description: 'Context for next interaction.'
+          type: object
+          additionalProperties: true
+    IntentsStop:
+      description: |-
+        End of intent series.
+
+        Event flow:
+        intents-start
+        intent
+        [intent]...
+        intents-stop
+      type: object
+      properties:
+        type:
+          type: string
+          const: intents-stop
+        data:
+          $ref: '#/components/schemas/IntentsStopData'
+      required: [type]
+    IntentsStopData:
+      description: 'Data of the intents-stop event.'
+      type: object
+      properties:
+        context:
+          description: 'Context for next interaction.'
+          type: object
+          additionalProperties: true

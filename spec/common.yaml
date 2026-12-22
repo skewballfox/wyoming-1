@@ -1,0 +1,110 @@
+---
+openapi: "3.2.0"
+info:
+  title: 'Wyoming Protocol: Common events'
+  version: '1.0.0'
+  description: |-
+    Events that do not belong to a specific service.
+    See README.md in this directory for the conventions.
+components:
+  mediaTypes:
+    CommonStream:
+      description: 'Stream of events, not including binary payloads.'
+      itemSchema:
+        $ref: '#/components/schemas/CommonEvent'
+  schemas:
+    CommonEvent:
+      description: 'Any event of this group.'
+      oneOf:
+        - $ref: '#/components/schemas/Ping'
+        - $ref: '#/components/schemas/Pong'
+        - $ref: '#/components/schemas/Error'
+        - $ref: '#/components/schemas/UserEvent'
+      discriminator:
+        propertyName: type
+        mapping:
+          ping: '#/components/schemas/Ping'
+          pong: '#/components/schemas/Pong'
+          error: '#/components/schemas/Error'
+          user-event: '#/components/schemas/UserEvent'
+    Ping:
+      description: 'Request pong message.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: ping
+        data:
+          $ref: '#/components/schemas/PingData'
+      required: [type]
+    PingData:
+      description: 'Data of the ping event.'
+      type: object
+      properties:
+        text:
+          description: 'Text to copy to response.'
+          type: [string, 'null']
+    Pong:
+      description: 'Response to ping message.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: pong
+        data:
+          $ref: '#/components/schemas/PongData'
+      required: [type]
+    PongData:
+      description: 'Data of the pong event.'
+      type: object
+      properties:
+        text:
+          description: 'Text copied from request.'
+          type: [string, 'null']
+    Error:
+      description: 'Error with text and an optional code.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: error
+        data:
+          $ref: '#/components/schemas/ErrorData'
+      required: [type, data]
+    ErrorData:
+      description: 'Data of the error event.'
+      type: object
+      properties:
+        text:
+          description: 'Human-readable error message.'
+          type: string
+        code:
+          description: 'Machine-readable error code.'
+          type: string
+      required: [text]
+    UserEvent:
+      description: 'User-defined event.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: user-event
+        data:
+          $ref: '#/components/schemas/UserEventData'
+      required: [type, data]
+    UserEventData:
+      description: 'Data of the user-event event.'
+      type: object
+      properties:
+        name:
+          description: 'Name of user event type.'
+          type: string
+        data:
+          description: 'User event data.'
+          type: object
+          additionalProperties: true
+        context:
+          description: 'Context from previous interactions.'
+          type: object
+          additionalProperties: true
+      required: [name]

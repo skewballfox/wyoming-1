@@ -1,0 +1,148 @@
+---
+openapi: "3.2.0"
+info:
+  title: 'Wyoming Protocol: Voice satellites'
+  version: '1.0.0'
+  description: |-
+    Control of voice satellites, and pipelines. Satellites also use other groups, depending on what they do.
+    See README.md in this directory for the conventions.
+components:
+  mediaTypes:
+    SatelliteStream:
+      description: 'Stream of events, not including binary payloads.'
+      itemSchema:
+        $ref: '#/components/schemas/SatelliteEvent'
+  schemas:
+    SatelliteEvent:
+      description: 'Any event of this group, or that is used together with it.'
+      oneOf:
+        - $ref: '#/components/schemas/RunSatellite'
+        - $ref: '#/components/schemas/PauseSatellite'
+        - $ref: '#/components/schemas/StreamingStarted'
+        - $ref: '#/components/schemas/StreamingStopped'
+        - $ref: '#/components/schemas/SatelliteConnected'
+        - $ref: '#/components/schemas/SatelliteDisconnected'
+        - $ref: '#/components/schemas/RunPipeline'
+        - $ref: 'audio.yaml#/components/schemas/AudioStart'
+        - $ref: 'audio.yaml#/components/schemas/AudioChunk'
+        - $ref: 'audio.yaml#/components/schemas/AudioStop'
+        - $ref: 'info.yaml#/components/schemas/Describe'
+        - $ref: 'info.yaml#/components/schemas/SelectProgram'
+        - $ref: 'info.yaml#/components/schemas/Info'
+        - $ref: 'common.yaml#/components/schemas/Error'
+      discriminator:
+        propertyName: type
+        mapping:
+          run-satellite: '#/components/schemas/RunSatellite'
+          pause-satellite: '#/components/schemas/PauseSatellite'
+          streaming-started: '#/components/schemas/StreamingStarted'
+          streaming-stopped: '#/components/schemas/StreamingStopped'
+          satellite-connected: '#/components/schemas/SatelliteConnected'
+          satellite-disconnected: '#/components/schemas/SatelliteDisconnected'
+          run-pipeline: '#/components/schemas/RunPipeline'
+          audio-start: 'audio.yaml#/components/schemas/AudioStart'
+          audio-chunk: 'audio.yaml#/components/schemas/AudioChunk'
+          audio-stop: 'audio.yaml#/components/schemas/AudioStop'
+          describe: 'info.yaml#/components/schemas/Describe'
+          select-program: 'info.yaml#/components/schemas/SelectProgram'
+          info: 'info.yaml#/components/schemas/Info'
+          error: 'common.yaml#/components/schemas/Error'
+    RunSatellite:
+      description: 'Informs the satellite that the server is ready to run a pipeline.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: run-satellite
+      required: [type]
+    PauseSatellite:
+      description: 'Informs the satellite that the server is not ready to run a pipeline.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: pause-satellite
+      required: [type]
+    StreamingStarted:
+      description: 'Satellite has started streaming audio to server.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: streaming-started
+      required: [type]
+    StreamingStopped:
+      description: 'Satellite has stopped streaming audio to server.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: streaming-stopped
+      required: [type]
+    SatelliteConnected:
+      description: 'Satellite has connected to server.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: satellite-connected
+      required: [type]
+    SatelliteDisconnected:
+      description: 'Satellite has disconnected from server.'
+      type: object
+      properties:
+        type:
+          type: string
+          const: satellite-disconnected
+      required: [type]
+    PipelineStage:
+      description: 'Stages of a pipeline.'
+      type: string
+      oneOf:
+        - const: wake
+          description: 'Wake word detection.'
+        - const: asr
+          description: 'Speech-to-text (a.k.a. automated speech recognition).'
+        - const: intent
+          description: 'Intent recognition.'
+        - const: handle
+          description: 'Intent handling.'
+        - const: tts
+          description: 'Text-to-speech.'
+    RunPipeline:
+      description: 'Run a pipeline'
+      type: object
+      properties:
+        type:
+          type: string
+          const: run-pipeline
+        data:
+          $ref: '#/components/schemas/RunPipelineData'
+      required: [type, data]
+    RunPipelineData:
+      description: 'Data of the run-pipeline event.'
+      type: object
+      properties:
+        start_stage:
+          description: 'Stage to start the pipeline on.'
+          $ref: '#/components/schemas/PipelineStage'
+        end_stage:
+          description: 'Stage to end the pipeline on.'
+          $ref: '#/components/schemas/PipelineStage'
+        restart_on_end:
+          description: 'True if pipeline should restart automatically after ending.'
+          type: boolean
+          default: false
+        wake_word_name:
+          description: 'Name of wake word that triggered this pipeline.'
+          type: string
+        wake_word_names:
+          description: 'Wake word names to listen for (start_stage = wake).'
+          type: array
+          items:
+            type: string
+          minItems: 1
+        announce_text:
+          description: 'Text to announce using text-to-speech (start_stage = tts)'
+          type: string
+      required: [start_stage, end_stage]
