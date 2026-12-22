@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import Union
 from urllib.parse import urlparse
 
-from flask import Flask, jsonify, redirect, request
-from swagger_ui import flask_api_doc  # pylint: disable=no-name-in-module
+from flask import Flask, jsonify, redirect, request, send_file
+from flask_swagger_ui import get_swaggerui_blueprint
 from werkzeug.exceptions import BadRequest, HTTPException
 
 from wyoming.client import AsyncClient
@@ -148,8 +148,18 @@ def get_app(
         _LOGGER.exception("Unexpected error while handling request")
         return ("Internal Server Error", 500)
 
-    flask_api_doc(
-        app, config_path=str(openapi_config_path), url_prefix="/api", title="API doc"
+    @app.route("/api/openapi.yaml", methods=["GET"])
+    def openapi_spec():
+        return send_file(
+            Path(openapi_config_path).absolute(), mimetype="application/yaml"
+        )
+
+    app.register_blueprint(
+        get_swaggerui_blueprint(
+            "/api",
+            "/api/openapi.yaml",
+            config={"app_name": "API doc", "displayRequestDuration": True},
+        )
     )
 
     return app

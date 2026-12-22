@@ -1,5 +1,5 @@
 ---
-openapi: "3.0.0"
+openapi: "3.2.0"
 info:
   title: 'Wyoming Intent'
   version: '1.0.0'
@@ -8,12 +8,19 @@ paths:
   /api/info:
     get:
       summary: 'Get service information'
+      parameters:
+        - $ref: '#/components/parameters/uri'
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
+                $ref: '#/components/schemas/Info'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/ServerError'
   /api/recognize-intent:
     post:
       summary: 'Recognize or handle intent'
@@ -30,20 +37,18 @@ paths:
           description: 'Language of text'
           schema:
             type: string
-        - in: query
-          name: uri
-          description: 'URI of Wyoming intent service. Only allowed if the server was started with --allow-uri-override.'
-          schema:
-            type: string
+        - $ref: '#/components/parameters/uri'
       responses:
         '200':
           description: OK
           content:
-            text/plain:
-              schema:
-                type: string
             application/json:
               schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/ServerError'
     get:
       summary: 'Recognize or handle intent'
       parameters:
@@ -58,17 +63,241 @@ paths:
           description: 'Language of text'
           schema:
             type: string
-        - in: query
-          name: uri
-          description: 'URI of Wyoming intent service. Only allowed if the server was started with --allow-uri-override.'
-          schema:
-            type: string
+        - $ref: '#/components/parameters/uri'
       responses:
         '200':
           description: OK
           content:
-            text/plain:
-              schema:
-                type: string
             application/json:
               schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/ServerError'
+components:
+  parameters:
+    uri:
+      in: query
+      name: uri
+      description: 'URI of Wyoming intent service (tcp:// or unix://). Only allowed if the server was started with --allow-uri-override, and required if it was started without --uri.'
+      schema:
+        type: string
+  responses:
+    BadRequest:
+      description: 'Invalid request'
+      content:
+        text/html:
+          schema:
+            type: string
+    ServerError:
+      description: 'Unexpected error, including errors from the Wyoming service'
+      content:
+        text/html:
+          schema:
+            type: string
+  schemas:
+    Info:
+      type: object
+      description: 'Data of the Wyoming info event'
+      properties:
+        asr:
+          type: array
+          description: 'Speech-to-text services'
+          items:
+            $ref: '#/components/schemas/Artifact'
+        tts:
+          type: array
+          description: 'Text-to-speech services'
+          items:
+            $ref: '#/components/schemas/Artifact'
+        handle:
+          type: array
+          description: 'Intent handling services'
+          items:
+            $ref: '#/components/schemas/HandleProgram'
+        intent:
+          type: array
+          description: 'Intent recognition services'
+          items:
+            $ref: '#/components/schemas/IntentProgram'
+        wake:
+          type: array
+          description: 'Wake word detection services'
+          items:
+            $ref: '#/components/schemas/Artifact'
+        mic:
+          type: array
+          description: 'Audio input services'
+          items:
+            $ref: '#/components/schemas/Artifact'
+        snd:
+          type: array
+          description: 'Audio output services'
+          items:
+            $ref: '#/components/schemas/Artifact'
+        satellite:
+          description: 'Voice satellite. Only present if the service is a satellite.'
+          $ref: '#/components/schemas/Artifact'
+      required:
+        - asr
+        - tts
+        - handle
+        - intent
+        - wake
+        - mic
+        - snd
+    Artifact:
+      type: object
+      description: 'Fields common to all services and models. Each type of service has additional fields.'
+      properties:
+        name:
+          type: string
+          description: 'Unique name'
+        attribution:
+          type: object
+          properties:
+            name:
+              type: string
+              description: 'Name of creator'
+            url:
+              type: string
+              description: 'URL of creator'
+          required:
+            - name
+            - url
+        installed:
+          type: boolean
+          description: 'True if currently installed'
+        description:
+          type:
+            - string
+            - 'null'
+          description: 'Human-readable description'
+        version:
+          type:
+            - string
+            - 'null'
+      required:
+        - name
+        - attribution
+        - installed
+        - description
+        - version
+    Model:
+      allOf:
+        - $ref: '#/components/schemas/Artifact'
+        - type: object
+          properties:
+            languages:
+              type: array
+              description: 'Supported languages'
+              items:
+                type: string
+          required:
+            - languages
+    IntentProgram:
+      description: 'Intent recognition service'
+      allOf:
+        - $ref: '#/components/schemas/Artifact'
+        - type: object
+          properties:
+            models:
+              type: array
+              items:
+                $ref: '#/components/schemas/Model'
+          required:
+            - models
+    HandleProgram:
+      description: 'Intent handling service'
+      allOf:
+        - $ref: '#/components/schemas/Artifact'
+        - type: object
+          properties:
+            models:
+              type: array
+              items:
+                $ref: '#/components/schemas/Model'
+            supports_handled_streaming:
+              type: boolean
+              description: 'True if program can stream response chunks'
+            supports_home_control:
+              type: boolean
+              description: 'True if program may execute home control actions during handling'
+          required:
+            - models
+            - supports_handled_streaming
+            - supports_home_control
+    Intent:
+      type: object
+      description: 'Recognized intent'
+      properties:
+        name:
+          type: string
+          description: 'Name of intent'
+        entities:
+          type: array
+          description: 'Only present if there are entities'
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              value:
+                description: 'Value of entity (any type)'
+            required:
+              - name
+              - value
+        text:
+          type: string
+          description: 'Response for user'
+        context:
+          type: object
+          description: 'Context for the next interaction'
+      required:
+        - name
+    Response:
+      type: object
+      description: 'Result of handling, or of failed recognition or handling'
+      properties:
+        text:
+          type: string
+          description: 'Response for user'
+        context:
+          type: object
+          description: 'Context for the next interaction'
+        continue_conversation:
+          type: boolean
+          description: 'True if the client should listen for a response without a wake word (handled only)'
+        acknowledge:
+          type: boolean
+          description: 'True if a short sound is enough instead of speaking the text (handled only)'
+    Result:
+      type: object
+      properties:
+        success:
+          type: boolean
+          description: 'False only if the service ended a list of intents without sending any. Check type for not-recognized and not-handled.'
+        type:
+          type: string
+          description: 'Type of the last Wyoming event received'
+          enum:
+            - intent
+            - handled
+            - not-recognized
+            - not-handled
+            - unknown
+        result:
+          description: 'Data of the Wyoming event, or a list if there was more than one. Empty if type is unknown.'
+          anyOf:
+            - $ref: '#/components/schemas/Intent'
+            - $ref: '#/components/schemas/Response'
+            - type: array
+              items:
+                anyOf:
+                  - $ref: '#/components/schemas/Intent'
+                  - $ref: '#/components/schemas/Response'
+      required:
+        - success
+        - type
+        - result
