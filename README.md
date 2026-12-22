@@ -74,7 +74,7 @@ In Home Assistant, `device_id` is a device registry id and `satellite_id` is an 
 
 ## Event Types
 
-Available events with `type` and fields.
+Available events with `type` and fields. A machine-readable definition is in [spec/wyoming.yaml](spec/wyoming.yaml).
 
 ### Audio
 
