@@ -16,6 +16,7 @@ _LOGGER = logging.getLogger(__name__)
 _PLAYED_TYPE = "played"
 
 
+# Generated from spec/audio.yaml by script/generate
 @dataclass
 class Played(Eventable):
     """Audio has finished playing."""

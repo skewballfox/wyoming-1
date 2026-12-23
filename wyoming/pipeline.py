@@ -9,6 +9,7 @@ from .event import Event, Eventable
 _RUN_PIPELINE_TYPE = "run-pipeline"
 
 
+# Generated from spec/satellite.yaml by script/generate
 class PipelineStage(str, Enum):
     """Stages of a pipeline."""
 
@@ -28,6 +29,7 @@ class PipelineStage(str, Enum):
     """Text-to-speech."""
 
 
+# Generated from spec/satellite.yaml by script/generate
 @dataclass
 class RunPipeline(Eventable):
     """Run a pipeline"""
@@ -106,13 +108,10 @@ class RunPipeline(Eventable):
             "end_stage": self.end_stage.value,
             "restart_on_end": self.restart_on_end,
         }
-
         if self.wake_word_name is not None:
             data["wake_word_name"] = self.wake_word_name
-
         if self.wake_word_names:
             data["wake_word_names"] = self.wake_word_names
-
         if self.announce_text is not None:
             data["announce_text"] = self.announce_text
 
@@ -123,8 +122,8 @@ class RunPipeline(Eventable):
         return RunPipeline(
             start_stage=PipelineStage(event.data["start_stage"]),
             end_stage=PipelineStage(event.data["end_stage"]),
-            wake_word_name=event.data.get("wake_word_name"),
             restart_on_end=event.data.get("restart_on_end", False),
+            wake_word_name=event.data.get("wake_word_name"),
             wake_word_names=event.data.get("wake_word_names"),
             announce_text=event.data.get("announce_text"),
         )

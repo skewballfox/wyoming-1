@@ -19,6 +19,7 @@ _DETECT_TYPE = "detect"
 _NOT_DETECTED_TYPE = "not-detected"
 
 
+# Generated from spec/wake.yaml by script/generate
 @dataclass
 class Detection(Eventable):
     """Wake word was detected."""
@@ -52,15 +53,18 @@ class Detection(Eventable):
 
     @staticmethod
     def from_event(event: Event) -> "Detection":
-        data = event.data or {}
+        if not event.data:
+            return Detection()
+
         return Detection(
-            name=data.get("name"),
-            timestamp=data.get("timestamp"),
-            speaker=data.get("speaker"),
-            context=data.get("context"),
+            name=event.data.get("name"),
+            timestamp=event.data.get("timestamp"),
+            speaker=event.data.get("speaker"),
+            context=event.data.get("context"),
         )
 
 
+# Generated from spec/wake.yaml by script/generate
 @dataclass
 class Detect(Eventable):
     """Wake word detection request.
@@ -72,7 +76,7 @@ class Detect(Eventable):
     """Names of models to detect (None = any)."""
 
     context: Optional[Dict[str, Any]] = None
-    """Context for next interaction."""
+    """Context from previous interactions."""
 
     @staticmethod
     def is_type(event_type: str) -> bool:
@@ -87,10 +91,13 @@ class Detect(Eventable):
 
     @staticmethod
     def from_event(event: Event) -> "Detect":
-        data = event.data or {}
-        return Detect(names=data.get("names"), context=data.get("context"))
+        if not event.data:
+            return Detect()
+
+        return Detect(names=event.data.get("names"), context=event.data.get("context"))
 
 
+# Generated from spec/wake.yaml by script/generate
 @dataclass
 class NotDetected(Eventable):
     """Audio stream ended before wake word was detected."""

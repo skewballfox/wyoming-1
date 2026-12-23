@@ -8,6 +8,7 @@ from .event import Event, Eventable
 _USER_EVENT_TYPE = "user-event"
 
 
+# Generated from spec/common.yaml by script/generate
 @dataclass
 class UserEvent(Eventable):
     """User-defined event."""
@@ -31,6 +32,7 @@ class UserEvent(Eventable):
             data["data"] = self.data
         if self.context is not None:
             data["context"] = self.context
+
         return Event(type=_USER_EVENT_TYPE, data=data)
 
     @staticmethod

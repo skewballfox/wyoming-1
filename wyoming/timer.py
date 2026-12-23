@@ -1,7 +1,7 @@
 """Support for voice timers."""
 
 from dataclasses import dataclass
-from typing import Optional
+from typing import Any, Dict, Optional
 
 from .event import Event, Eventable
 
@@ -12,6 +12,7 @@ _CANCELLED_TYPE = "timer-cancelled"
 _FINISHED_TYPE = "timer-finished"
 
 
+# Generated from spec/timer.yaml by script/generate
 @dataclass
 class TimerStarted(Eventable):
     """New timer was started."""
@@ -32,30 +33,24 @@ class TimerStarted(Eventable):
     """Number of minutes users requested the timer to run for."""
 
     start_seconds: Optional[int] = None
-    """Number of minutes users requested the timer to run for."""
+    """Number of seconds users requested the timer to run for."""
 
     @staticmethod
     def is_type(event_type: str) -> bool:
         return event_type == _STARTED_TYPE
 
     def event(self) -> Event:
-        data = {"id": self.id, "total_seconds": self.total_seconds}
+        data: Dict[str, Any] = {"id": self.id, "total_seconds": self.total_seconds}
         if self.name is not None:
             data["name"] = self.name
-
         if self.start_hours is not None:
             data["start_hours"] = self.start_hours
-
         if self.start_minutes is not None:
             data["start_minutes"] = self.start_minutes
-
         if self.start_seconds is not None:
             data["start_seconds"] = self.start_seconds
 
-        return Event(
-            type=_STARTED_TYPE,
-            data=data,
-        )
+        return Event(type=_STARTED_TYPE, data=data)
 
     @staticmethod
     def from_event(event: Event) -> "TimerStarted":
@@ -69,6 +64,7 @@ class TimerStarted(Eventable):
         )
 
 
+# Generated from spec/timer.yaml by script/generate
 @dataclass
 class TimerUpdated(Eventable):
     """Existing timer was paused, resumed, or had time added or removed."""
@@ -105,6 +101,7 @@ class TimerUpdated(Eventable):
         )
 
 
+# Generated from spec/timer.yaml by script/generate
 @dataclass
 class TimerCancelled(Eventable):
     """Existing timer was cancelled."""
@@ -117,16 +114,14 @@ class TimerCancelled(Eventable):
         return event_type == _CANCELLED_TYPE
 
     def event(self) -> Event:
-        return Event(
-            type=_CANCELLED_TYPE,
-            data={"id": self.id},
-        )
+        return Event(type=_CANCELLED_TYPE, data={"id": self.id})
 
     @staticmethod
     def from_event(event: Event) -> "TimerCancelled":
         return TimerCancelled(id=event.data["id"])
 
 
+# Generated from spec/timer.yaml by script/generate
 @dataclass
 class TimerFinished(Eventable):
     """Existing timer finished without being cancelled."""
@@ -139,10 +134,7 @@ class TimerFinished(Eventable):
         return event_type == _FINISHED_TYPE
 
     def event(self) -> Event:
-        return Event(
-            type=_FINISHED_TYPE,
-            data={"id": self.id},
-        )
+        return Event(type=_FINISHED_TYPE, data={"id": self.id})
 
     @staticmethod
     def from_event(event: Event) -> "TimerFinished":

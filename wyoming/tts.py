@@ -16,6 +16,7 @@ _SYNTHESIZE_STOP_TYPE = "synthesize-stop"
 _SYNTHESIZE_STOPPED_TYPE = "synthesize-stopped"
 
 
+# Generated from spec/tts.yaml by script/generate
 class SynthesizeTextFormat(str, Enum):
     """Format of text to synthesize."""
 
@@ -23,6 +24,7 @@ class SynthesizeTextFormat(str, Enum):
     SSML = "ssml"
 
 
+# Generated from spec/tts.yaml by script/generate
 @dataclass
 class SynthesizeVoice:
     """Information about the desired voice for synthesis."""
@@ -59,6 +61,7 @@ class SynthesizeVoice:
         return None
 
 
+# Generated from spec/tts.yaml by script/generate
 @dataclass
 class Synthesize(Eventable):
     """Request to synthesize audio from text."""
@@ -73,7 +76,7 @@ class Synthesize(Eventable):
     """Format of text."""
 
     context: Optional[Dict[str, Any]] = None
-    """Context for next interaction."""
+    """Context from previous interactions."""
 
     @staticmethod
     def is_type(event_type: str) -> bool:
@@ -112,6 +115,7 @@ class Synthesize(Eventable):
         )
 
 
+# Generated from spec/tts.yaml by script/generate
 @dataclass
 class SynthesizeStart(Eventable):
     """Start of streaming request to synthesize audio from text."""
@@ -123,7 +127,7 @@ class SynthesizeStart(Eventable):
     """Format of text."""
 
     context: Optional[Dict[str, Any]] = None
-    """Context for next interaction."""
+    """Context from previous interactions."""
 
     @staticmethod
     def is_type(event_type: str) -> bool:
@@ -161,6 +165,7 @@ class SynthesizeStart(Eventable):
         )
 
 
+# Generated from spec/tts.yaml by script/generate
 @dataclass
 class SynthesizeChunk(Eventable):
     """Text chunk from streaming request to synthesize audio from text."""
@@ -180,6 +185,7 @@ class SynthesizeChunk(Eventable):
         return SynthesizeChunk(text=event.data["text"])
 
 
+# Generated from spec/tts.yaml by script/generate
 @dataclass
 class SynthesizeStop(Eventable):
     """End of streaming request to synthesize audio from text."""
@@ -196,6 +202,7 @@ class SynthesizeStop(Eventable):
         return SynthesizeStop()
 
 
+# Generated from spec/tts.yaml by script/generate
 @dataclass
 class SynthesizeStopped(Eventable):
     """End of streaming response to streaming request."""

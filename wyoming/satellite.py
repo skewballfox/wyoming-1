@@ -12,6 +12,7 @@ _SATELLITE_CONNECTED_TYPE = "satellite-connected"
 _SATELLITE_DISCONNECTED_TYPE = "satellite-disconnected"
 
 
+# Generated from spec/satellite.yaml by script/generate
 @dataclass
 class RunSatellite(Eventable):
     """Informs the satellite that the server is ready to run a pipeline."""
@@ -28,6 +29,7 @@ class RunSatellite(Eventable):
         return RunSatellite()
 
 
+# Generated from spec/satellite.yaml by script/generate
 @dataclass
 class PauseSatellite(Eventable):
     """Informs the satellite that the server is not ready to run a pipeline."""
@@ -44,6 +46,7 @@ class PauseSatellite(Eventable):
         return PauseSatellite()
 
 
+# Generated from spec/satellite.yaml by script/generate
 @dataclass
 class StreamingStarted(Eventable):
     """Satellite has started streaming audio to server."""
@@ -60,6 +63,7 @@ class StreamingStarted(Eventable):
         return StreamingStarted()
 
 
+# Generated from spec/satellite.yaml by script/generate
 @dataclass
 class StreamingStopped(Eventable):
     """Satellite has stopped streaming audio to server."""
@@ -76,6 +80,7 @@ class StreamingStopped(Eventable):
         return StreamingStopped()
 
 
+# Generated from spec/satellite.yaml by script/generate
 @dataclass
 class SatelliteConnected(Eventable):
     """Satellite has connected to server."""
@@ -92,6 +97,7 @@ class SatelliteConnected(Eventable):
         return SatelliteConnected()
 
 
+# Generated from spec/satellite.yaml by script/generate
 @dataclass
 class SatelliteDisconnected(Eventable):
     """Satellite has disconnected from server."""

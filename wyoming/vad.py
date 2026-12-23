@@ -10,6 +10,7 @@ _STARTED_TYPE = "voice-started"
 _STOPPED_TYPE = "voice-stopped"
 
 
+# Generated from spec/vad.yaml by script/generate
 @dataclass
 class VoiceStarted(Eventable):
     """User has started speaking."""
@@ -22,16 +23,14 @@ class VoiceStarted(Eventable):
         return event_type == _STARTED_TYPE
 
     def event(self) -> Event:
-        return Event(
-            type=_STARTED_TYPE,
-            data={"timestamp": self.timestamp},
-        )
+        return Event(type=_STARTED_TYPE, data={"timestamp": self.timestamp})
 
     @staticmethod
     def from_event(event: Event) -> "VoiceStarted":
         return VoiceStarted(timestamp=event.data.get("timestamp"))
 
 
+# Generated from spec/vad.yaml by script/generate
 @dataclass
 class VoiceStopped(Eventable):
     """User has stopped speaking."""
@@ -44,10 +43,7 @@ class VoiceStopped(Eventable):
         return event_type == _STOPPED_TYPE
 
     def event(self) -> Event:
-        return Event(
-            type=_STOPPED_TYPE,
-            data={"timestamp": self.timestamp},
-        )
+        return Event(type=_STOPPED_TYPE, data={"timestamp": self.timestamp})
 
     @staticmethod
     def from_event(event: Event) -> "VoiceStopped":

@@ -13,6 +13,7 @@ _INTENTS_START_TYPE = "intents-start"
 _INTENTS_STOP_TYPE = "intents-stop"
 
 
+# Generated from spec/intent.yaml by script/generate
 @dataclass
 class Entity:
     """Named entity with a value."""
@@ -21,6 +22,7 @@ class Entity:
     value: Optional[Any] = None
 
 
+# Generated from spec/intent.yaml by script/generate
 @dataclass
 class Recognize(Eventable):
     """Request to recognize an event from text."""
@@ -39,6 +41,7 @@ class Recognize(Eventable):
         data: Dict[str, Any] = {"text": self.text}
         if self.context is not None:
             data["context"] = self.context
+
         return Event(type=_RECOGNIZE_TYPE, data=data)
 
     @staticmethod
@@ -46,6 +49,7 @@ class Recognize(Eventable):
         return Recognize(text=event.data["text"], context=event.data.get("context"))
 
 
+# Generated from spec/intent.yaml by script/generate
 @dataclass
 class Intent(Eventable):
     """Result of successful intent recognition."""
@@ -69,7 +73,7 @@ class Intent(Eventable):
     def event(self) -> Event:
         data: Dict[str, Any] = {"name": self.name}
         if self.entities:
-            data["entities"] = [asdict(entity) for entity in self.entities]
+            data["entities"] = [asdict(item) for item in self.entities]
         if self.text is not None:
             data["text"] = self.text
         if self.context is not None:
@@ -79,13 +83,7 @@ class Intent(Eventable):
 
     @staticmethod
     def from_dict(data: Dict[str, Any]) -> "Intent":
-        entity_dicts = data.get("entities")
-        if entity_dicts:
-            entities: List[Entity] = [
-                Entity(**entity_dict) for entity_dict in entity_dicts
-            ]
-        else:
-            entities = []
+        entities = [Entity(**item) for item in data.get("entities") or []]
 
         return Intent(
             name=data["name"],
@@ -111,6 +109,7 @@ class Intent(Eventable):
         }
 
 
+# Generated from spec/intent.yaml by script/generate
 @dataclass
 class NotRecognized(Eventable):
     """Result of intent recognition failure."""
@@ -141,6 +140,7 @@ class NotRecognized(Eventable):
         )
 
 
+# Generated from spec/intent.yaml by script/generate
 @dataclass
 class IntentsStart(Eventable):
     """Start of one or more intents.
@@ -174,6 +174,7 @@ class IntentsStart(Eventable):
         return IntentsStart(context=event.data.get("context"))
 
 
+# Generated from spec/intent.yaml by script/generate
 @dataclass
 class IntentsStop(Eventable):
     """End of intent series.

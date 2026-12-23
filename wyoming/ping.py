@@ -9,6 +9,7 @@ _PING_TYPE = "ping"
 _PONG_TYPE = "pong"
 
 
+# Generated from spec/common.yaml by script/generate
 @dataclass
 class Ping(Eventable):
     """Request pong message."""
@@ -21,16 +22,14 @@ class Ping(Eventable):
         return event_type == _PING_TYPE
 
     def event(self) -> Event:
-        return Event(
-            type=_PING_TYPE,
-            data={"text": self.text},
-        )
+        return Event(type=_PING_TYPE, data={"text": self.text})
 
     @staticmethod
     def from_event(event: Event) -> "Ping":
         return Ping(text=event.data.get("text"))
 
 
+# Generated from spec/common.yaml by script/generate
 @dataclass
 class Pong(Eventable):
     """Response to ping message."""
@@ -43,10 +42,7 @@ class Pong(Eventable):
         return event_type == _PONG_TYPE
 
     def event(self) -> Event:
-        return Event(
-            type=_PONG_TYPE,
-            data={"text": self.text},
-        )
+        return Event(type=_PONG_TYPE, data={"text": self.text})
 
     @staticmethod
     def from_event(event: Event) -> "Pong":

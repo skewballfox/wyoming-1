@@ -1,0 +1,619 @@
+#!/usr/bin/env python3
+"""Generate the event classes in wyoming/ from the definitions in spec/.
+
+Classes are rewritten in place, wherever they are defined. Methods that are not
+generated (e.g. Intent.to_rhasspy) are kept, as is everything outside of the
+classes.
+
+To add an event, add its schema to the spec. Then add its _TYPE constant and an
+empty class with its name to a module, and run this script.
+"""
+
+import argparse
+import ast
+import sys
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import black
+import yaml
+
+_DIR = Path(__file__).parent
+_PROGRAM_DIR = _DIR.parent
+_MODULE_DIR = _PROGRAM_DIR / "wyoming"
+_SPEC_DIR = _PROGRAM_DIR / "spec"
+
+_MARKER = "# Generated from spec/{} by script/generate"
+_MARKER_PREFIX = "# Generated from spec/"
+_REF_SEPARATOR = "#/components/schemas/"
+_SCALARS = {"string": "str", "integer": "int", "boolean": "bool"}
+
+# -----------------------------------------------------------------------------
+# Details of the Python API that are not part of the protocol.
+# -----------------------------------------------------------------------------
+
+# Order of fields (and so of constructor arguments), if not the order in the spec
+_FIELD_ORDER = {
+    "Transcript": ["text", "context", "language"],
+    "TranscriptStart": ["context", "language"],
+    "RunPipeline": [
+        "start_stage",
+        "end_stage",
+        "wake_word_name",
+        "restart_on_end",
+        "wake_word_names",
+        "announce_text",
+    ],
+}
+
+# Optional fields that must still be passed to the constructor
+_NO_DEFAULT = {
+    ("Artifact", "description"),
+    ("Artifact", "version"),
+    ("WakeModel", "phrase"),
+}
+
+# Optional lists that are empty instead of None if not set
+_EMPTY_LIST = {("Intent", "entities")}
+
+# Events that can be created from an event whose data is null
+_ALLOW_NULL_DATA = {
+    "Detect",
+    "Detection",
+    "Handled",
+    "HandledStart",
+    "IntentsStart",
+    "IntentsStop",
+    "NotDetected",
+    "NotHandled",
+    "Transcribe",
+    "TranscriptStart",
+}
+
+# Events with a from_dict method
+_FROM_DICT = {"Intent"}
+
+# Objects without any methods
+_PLAIN = {"Entity"}
+
+# Objects where unset fields are left out, with the argument name of from_dict
+_SPARSE = {"SynthesizeVoice": "voice"}
+
+# -----------------------------------------------------------------------------
+
+
+class Property:
+    """Property of an object in the spec."""
+
+    def __init__(
+        self, owner: str, name: str, schema: Dict[str, Any], required: bool
+    ) -> None:
+        self.name = name
+        self.required = required
+        self.description: Optional[str] = schema.get("description")
+        self.default = schema.get("default")
+        self.omit_empty = schema.get("minItems") == 1
+
+        self.ref: Optional[str] = None  # object or enum
+        self.item_ref: Optional[str] = None  # object in list
+        self.is_open_enum = False  # enum, but other strings are allowed
+
+        # A schema without a type allows any value, including null
+        types = schema.get("type", [])
+        types = [types] if isinstance(types, str) else types
+        self.nullable = ("null" in types) or (
+            not any(key in schema for key in ("type", "$ref", "anyOf"))
+        )
+
+        if "$ref" in schema:
+            self.ref = _ref_name(schema)
+            self.type = self.ref
+        elif "anyOf" in schema:
+            enum_schema, str_schema = schema["anyOf"]
+            assert str_schema == {"type": "string"}, (owner, name)
+            self.ref = _ref_name(enum_schema)
+            self.is_open_enum = True
+            self.type = f"Union[str, {self.ref}]"
+        elif "array" in types:
+            items = schema["items"]
+            if "$ref" in items:
+                self.item_ref = _ref_name(items)
+                self.type = f"List[{self.item_ref}]"
+            else:
+                self.type = f"List[{_SCALARS[items['type']]}]"
+        elif "object" in types:
+            self.type = "Dict[str, Any]"
+        elif types:
+            self.type = _SCALARS[types[0]]
+        else:
+            self.type = "Any"
+
+        self.py_default: Optional[str] = None
+        if (self.default == []) or ((owner, name) in _EMPTY_LIST):
+            self.py_default = "field(default_factory=list)"
+        elif self.default is not None:
+            self.py_default = repr(self.default)
+        elif not required:
+            self.type = f"Optional[{self.type}]"
+            if (owner, name) not in _NO_DEFAULT:
+                self.py_default = "None"
+
+    @property
+    def always_sent(self) -> bool:
+        return self.required or self.nullable or (self.default is not None)
+
+
+def _ref_name(schema: Dict[str, Any]) -> str:
+    ref = schema["$ref"]
+    _file_name, separator, name = ref.partition(_REF_SEPARATOR)
+    assert separator, ref
+    return name  # unique across files
+
+
+def _docstring(text: Optional[str], indent: str) -> List[str]:
+    if not text:
+        return []
+
+    assert ('"""' not in text) and ("\\" not in text), text
+    lines = text.splitlines()
+    if len(lines) == 1:
+        return [f'{indent}"""{text}"""']
+
+    return [
+        f'{indent}"""{lines[0]}',
+        *((indent + line).rstrip() for line in lines[1:]),
+        f'{indent}"""',
+    ]
+
+
+class Generator:
+    """Generates Python classes from schemas."""
+
+    def __init__(self, schemas: Dict[str, Any], files: Dict[str, str]) -> None:
+        self.schemas = schemas
+        self.files = files
+
+    def class_names(self) -> List[str]:
+        """Get names of schemas that need a class."""
+        data_names = {self.data_name(name) for name in self.schemas}
+        return [
+            name
+            for name, schema in self.schemas.items()
+            # Skip unions of events
+            if (name not in data_names) and ("discriminator" not in schema)
+        ]
+
+    def data_name(self, name: str) -> Optional[str]:
+        """Get name of the schema for an event's data."""
+        if not self.is_event(name):
+            return None
+
+        data = self.schemas[name]["properties"].get("data")
+        return _ref_name(data) if data else None
+
+    def is_enum(self, name: str) -> bool:
+        return "oneOf" in self.schemas[name]
+
+    def is_event(self, name: str) -> bool:
+        return "type" in self.schemas[name].get("properties", {})
+
+    def split(self, name: str, schema: Dict[str, Any]) -> Tuple[
+        Optional[str],
+        List[Property],
+    ]:
+        """Get base and own properties of an object."""
+        base: Optional[str] = None
+        if "allOf" in schema:
+            base_schema, schema = schema["allOf"]
+            base = _ref_name(base_schema)
+
+        required = schema.get("required", [])
+        return base, [
+            Property(name, prop_name, prop, prop_name in required)
+            for prop_name, prop in schema.get("properties", {}).items()
+        ]
+
+    def generate(
+        self, name: str, type_constants: Dict[str, str], extra: Dict[str, str]
+    ) -> str:
+        """Generate the source of a class."""
+        if self.is_enum(name):
+            lines = self._enum(name)
+        elif self.is_event(name):
+            lines = self._event(name, type_constants, extra)
+        else:
+            lines = self._object(name, extra)
+
+        source = black.format_str("\n".join(lines), mode=black.Mode())
+        return f"{_MARKER.format(self.files[name])}\n{source}"
+
+    def _enum(self, name: str) -> List[str]:
+        schema = self.schemas[name]
+        lines = [
+            f"class {name}(str, Enum):",
+            *_docstring(schema["description"], "    "),
+            "",
+        ]
+        for member in schema["oneOf"]:
+            value = member["const"]
+            constant = value.upper().replace("-", "_")
+            lines.append(f'    {constant} = "{value}"')
+            if "description" in member:
+                lines.extend([*_docstring(member["description"], "    "), ""])
+
+        return lines
+
+    def _fields(self, name: str, props: List[Property]) -> List[str]:
+        if name in _FIELD_ORDER:
+            order = _FIELD_ORDER[name]
+            assert sorted(order) == sorted(p.name for p in props), name
+            props = sorted(props, key=lambda p: order.index(p.name))
+
+        lines: List[str] = []
+        for prop in props:
+            default = "" if prop.py_default is None else f" = {prop.py_default}"
+            lines.append(f"    {prop.name}: {prop.type}{default}")
+            if prop.description and (name not in _PLAIN):
+                lines.extend([*_docstring(prop.description, "    "), ""])
+
+        return lines
+
+    def _object(self, name: str, extra: Dict[str, str]) -> List[str]:
+        schema = self.schemas[name]
+        base, props = self.split(name, schema)
+        if name in _PLAIN or name in _SPARSE:
+            assert base is None, name
+            bases = ""
+        else:
+            bases = f"({base or 'DataClassJsonMixin'})"
+
+        lines = [
+            "@dataclass",
+            f"class {name}{bases}:",
+            *_docstring(schema["description"], "    "),
+            "",
+            *self._fields(name, props),
+        ]
+        if name in _SPARSE:
+            lines.extend(self._sparse_methods(name, _SPARSE[name], props))
+
+        return lines + list(extra.values())
+
+    def _sparse_methods(self, name: str, arg: str, props: List[Property]) -> List[str]:
+        assert all(p.type == "Optional[str]" for p in props), name
+        assert len(props) > 1, name
+        lines = [
+            "    def to_dict(self) -> Dict[str, str]:",
+            f"        {arg}: Dict[str, str] = {{}}",
+        ]
+        for prop in props:
+            lines.append(f"        if self.{prop.name} is not None:")
+            lines.append(f'            {arg}["{prop.name}"] = self.{prop.name}')
+
+        keys = ", ".join(f'"{p.name}"' for p in props)
+        args = ", ".join(f'{p.name}={arg}.get("{p.name}")' for p in props)
+        return lines + [
+            "",
+            f"        return {arg}",
+            "",
+            "    @staticmethod",
+            f'    def from_dict({arg}: Dict[str, Any]) -> "Optional[{name}]":',
+            f"        if any(key in {arg} for key in ({keys})):",
+            f"            return {name}({args})",
+            "",
+            "        return None",
+            "",
+        ]
+
+    def _event(
+        self, name: str, type_constants: Dict[str, str], extra: Dict[str, str]
+    ) -> List[str]:
+        schema = self.schemas[name]
+        event_type = schema["properties"]["type"]["const"]
+        if event_type not in type_constants:
+            raise ValueError(f"No _TYPE constant for '{event_type}' ({name})")
+
+        constant = type_constants[event_type]
+        data_name = self.data_name(name)
+        base, props = self.split(name, self.schemas[data_name] if data_name else {})
+        base_props = self.split(base, self.schemas[base])[1] if base else []
+        payload = schema.get("x-payload")
+
+        lines = [
+            "@dataclass",
+            f"class {name}({f'{base}, ' if base else ''}Eventable):",
+            *_docstring(schema["description"], "    "),
+            "",
+        ]
+        if payload:
+            assert payload["required"], name
+            lines.append(f"    {payload['name']}: bytes")
+            lines.extend([*_docstring(payload["description"], "    "), ""])
+
+        lines.extend(self._fields(name, props))
+        if "__post_init__" in extra:
+            lines.extend([extra["__post_init__"], ""])
+
+        lines += [
+            "    @staticmethod",
+            "    def is_type(event_type: str) -> bool:",
+            f"        return event_type == {constant}",
+            "",
+            "    def event(self) -> Event:",
+            *self._event_body(constant, base_props + props, payload),
+            "",
+        ]
+
+        # Payload comes after the base's fields, like in the constructor
+        payload_arg = [f"{payload['name']}=event.payload or bytes()"] if payload else []
+        if name in _FROM_DICT:
+            assert not (base or payload), name
+            lines += [
+                "    @staticmethod",
+                f'    def from_dict(data: Dict[str, Any]) -> "{name}":',
+                *self._from_body(name, "data", [], props, []),
+                "",
+                "    @staticmethod",
+                f'    def from_event(event: Event) -> "{name}":',
+                f"        return {name}.from_dict(event.data)",
+                "",
+            ]
+        else:
+            lines += [
+                "    @staticmethod",
+                f'    def from_event(event: Event) -> "{name}":',
+                *self._from_body(name, "event.data", base_props, props, payload_arg),
+                "",
+            ]
+
+        return lines + [
+            source for method, source in extra.items() if method != "__post_init__"
+        ]
+
+    def _event_body(
+        self, constant: str, props: List[Property], payload: Optional[Dict[str, Any]]
+    ) -> List[str]:
+        payload_arg = f", payload=self.{payload['name']}" if payload else ""
+        if not props:
+            return [f"        return Event(type={constant}{payload_arg})"]
+
+        # Always sent first, so that they can be in the initial dict
+        always = [p for p in props if p.always_sent]
+        sometimes = [p for p in props if not p.always_sent]
+        assert always + sometimes == props, f"{constant}: send order"
+
+        items = ", ".join(f'"{p.name}": {self._encode(p)}' for p in always)
+        if not sometimes:
+            return [
+                f"        return Event(type={constant}, data={{{items}}}{payload_arg})"
+            ]
+
+        lines = [f"        data: Dict[str, Any] = {{{items}}}"]
+        for prop in sometimes:
+            target = f'            data["{prop.name}"] ='
+            condition = f"self.{prop.name} is not None"
+            if prop.is_open_enum:
+                lines += [
+                    f"        if isinstance(self.{prop.name}, {prop.ref}):",
+                    f"{target} self.{prop.name}.value",
+                    f"        elif {condition}:",
+                    f"{target} self.{prop.name}",
+                ]
+                continue
+
+            if prop.omit_empty:
+                condition = f"self.{prop.name}"
+
+            lines += [f"        if {condition}:", f"{target} {self._encode(prop)}"]
+
+        return lines + [
+            "",
+            f"        return Event(type={constant}, data=data{payload_arg})",
+        ]
+
+    def _encode(self, prop: Property) -> str:
+        value = f"self.{prop.name}"
+        if prop.item_ref:
+            if prop.item_ref in _PLAIN:
+                return f"[asdict(item) for item in {value}]"
+
+            return f"[item.to_dict() for item in {value}]"
+
+        if prop.ref and self.is_enum(prop.ref):
+            return f"{value}.value"
+
+        if prop.ref:
+            return f"{value}.to_dict()"
+
+        return value
+
+    def _from_body(
+        self,
+        name: str,
+        data: str,
+        base_props: List[Property],
+        props: List[Property],
+        payload_arg: List[str],
+    ) -> List[str]:
+        """Generate body of a method that creates the class from a dict."""
+        lines: List[str] = []
+        if name in _ALLOW_NULL_DATA:
+            assert not any(p.required for p in props), name
+            lines += [f"        if not {data}:", f"            return {name}()", ""]
+
+        base_args = [self._decode(p, data, lines) for p in base_props]
+        args = [self._decode(p, data, lines) for p in props]
+        return lines + [
+            f"        return {name}({', '.join(base_args + payload_arg + args)})"
+        ]
+
+    def _decode(self, prop: Property, data: str, lines: List[str]) -> str:
+        """Get constructor argument, adding statements before it if necessary."""
+        name = prop.name
+        value = f'{data}["{name}"]' if prop.required else f'{data}.get("{name}")'
+
+        if prop.is_open_enum:
+            lines += [
+                f"        {name}: {prop.type} = {value}",
+                f"        if {name} is not None:",
+                "            try:",
+                f"                {name} = {prop.ref}({name})",
+                "            except ValueError:",
+                "                # Leave original value",
+                "                pass",
+                "",
+            ]
+            return f"{name}={name}"
+
+        if prop.item_ref in _PLAIN:
+            lines += [
+                f"        {name} = [",
+                f"            {prop.item_ref}(**item) for item in {value} or []",
+                "        ]",
+                "",
+            ]
+            return f"{name}={name}"
+
+        if prop.item_ref:
+            assert prop.default == [], name
+            return (
+                f"{name}=[{prop.item_ref}.from_dict(item) "
+                f'for item in {data}.get("{name}", [])]'
+            )
+
+        if prop.ref and self.is_enum(prop.ref):
+            assert prop.required, name
+            return f"{name}={prop.ref}({value})"
+
+        if prop.ref in _SPARSE:
+            return f'{name}={prop.ref}.from_dict({data}.get("{name}", {{}}))'
+
+        if prop.ref:
+            assert not prop.required, name
+            lines += [
+                f"        {name}: {prop.type} = None",
+                f"        {name}_data = {value}",
+                f"        if {name}_data is not None:",
+                f"            {name} = {prop.ref}.from_dict({name}_data)",
+                "",
+            ]
+            return f"{name}={name}"
+
+        if prop.default is not None:
+            value = f'{data}.get("{name}", {prop.default!r})'
+
+        return f"{name}={value}"
+
+
+# -----------------------------------------------------------------------------
+
+
+def _generated_methods(generator: Generator, name: str) -> List[str]:
+    if generator.is_event(name):
+        methods = ["is_type", "event", "from_event"]
+        return methods + (["from_dict"] if name in _FROM_DICT else [])
+
+    return ["to_dict", "from_dict"] if name in _SPARSE else []
+
+
+def _start_line(node: Any) -> int:
+    """Get zero-based first line of a class or method, including decorators."""
+    return min([node.lineno, *(d.lineno for d in node.decorator_list)]) - 1
+
+
+def _update_module(generator: Generator, source: str) -> Tuple[str, List[str]]:
+    """Rewrite classes that are in the spec, and return their names."""
+    lines = source.splitlines()
+    tree = ast.parse(source)
+    class_names = generator.class_names()
+
+    type_constants = {
+        node.value.value: node.targets[0].id
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and isinstance(node.targets[0], ast.Name)
+        and isinstance(node.value, ast.Constant)
+        and node.targets[0].id.endswith("_TYPE")
+    }
+
+    names: List[str] = []
+    for node in reversed(tree.body):  # reversed to keep line numbers valid
+        if not isinstance(node, ast.ClassDef):
+            continue
+
+        if node.name not in class_names:
+            if any(isinstance(b, ast.Name) and b.id == "Eventable" for b in node.bases):
+                raise ValueError(f"{node.name} is not in {_SPEC_DIR.name}")
+
+            continue
+
+        names.append(node.name)
+        generated = _generated_methods(generator, node.name)
+        extra = {
+            method.name: "\n".join(lines[_start_line(method) : method.end_lineno])
+            + "\n"
+            for method in node.body
+            if isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and (method.name not in generated)
+        }
+
+        start = _start_line(node)
+        if (start > 0) and lines[start - 1].startswith(_MARKER_PREFIX):
+            start -= 1
+
+        class_source = generator.generate(node.name, type_constants, extra)
+        lines[start : node.end_lineno] = class_source.rstrip().splitlines()
+
+    return "\n".join(lines) + "\n", names
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Fail if the code does not match the spec, instead of updating it",
+    )
+    args = parser.parse_args()
+
+    schemas: Dict[str, Any] = {}
+    files: Dict[str, str] = {}
+    for spec_path in sorted(_SPEC_DIR.glob("*.yaml")):
+        spec = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
+        for name, schema in spec["components"]["schemas"].items():
+            if name in schemas:
+                raise ValueError(f"{name} is in {files[name]} and {spec_path.name}")
+
+            schemas[name] = schema
+            files[name] = spec_path.name
+
+    generator = Generator(schemas, files)
+    class_names = generator.class_names()
+
+    found: List[str] = []
+    changed: Dict[Path, str] = {}
+    for path in sorted(_MODULE_DIR.glob("*.py")):
+        old_source = path.read_text(encoding="utf-8")
+        new_source, names = _update_module(generator, old_source)
+        found.extend(names)
+        if names and (new_source != old_source):
+            changed[path] = new_source
+
+    if sorted(found) != sorted(class_names):
+        raise ValueError(
+            "Every schema needs one class: "
+            f"{sorted(set(class_names).symmetric_difference(found)) or 'found duplicates'}"
+        )
+
+    for path, new_source in changed.items():
+        if args.check:
+            print(f"Out of date, run script/generate: {path.relative_to(_PROGRAM_DIR)}")
+        else:
+            path.write_text(new_source, encoding="utf-8")
+            print(f"Updated {path.relative_to(_PROGRAM_DIR)}")
+
+    return 1 if (args.check and changed) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

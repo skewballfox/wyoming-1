@@ -14,6 +14,7 @@ _TRANSCRIPT_CHUNK_TYPE = "transcript-chunk"
 _TRANSCRIPT_STOP_TYPE = "transcript-stop"
 
 
+# Generated from spec/asr.yaml by script/generate
 class VadSensitivity(str, Enum):
     """How quickly the end of a voice command is detected."""
 
@@ -22,6 +23,7 @@ class VadSensitivity(str, Enum):
     AGGRESSIVE = "aggressive"
 
 
+# Generated from spec/asr.yaml by script/generate
 @dataclass
 class Transcript(Eventable):
     """Transcription response from ASR system"""
@@ -43,7 +45,6 @@ class Transcript(Eventable):
         data: Dict[str, Any] = {"text": self.text}
         if self.language is not None:
             data["language"] = self.language
-
         if self.context is not None:
             data["context"] = self.context
 
@@ -58,6 +59,7 @@ class Transcript(Eventable):
         )
 
 
+# Generated from spec/asr.yaml by script/generate
 @dataclass
 class Transcribe(Eventable):
     """Transcription request to ASR system.
@@ -97,21 +99,16 @@ class Transcribe(Eventable):
         data: Dict[str, Any] = {}
         if self.name is not None:
             data["name"] = self.name
-
         if self.language is not None:
             data["language"] = self.language
-
         if self.context is not None:
             data["context"] = self.context
-
         if isinstance(self.vad_sensitivity, VadSensitivity):
             data["vad_sensitivity"] = self.vad_sensitivity.value
         elif self.vad_sensitivity is not None:
             data["vad_sensitivity"] = self.vad_sensitivity
-
         if self.transcript_names is not None:
             data["transcript_names"] = self.transcript_names
-
         if self.transcript_terms is not None:
             data["transcript_terms"] = self.transcript_terms
 
@@ -119,26 +116,30 @@ class Transcribe(Eventable):
 
     @staticmethod
     def from_event(event: Event) -> "Transcribe":
-        data = event.data or {}
+        if not event.data:
+            return Transcribe()
 
-        vad_sensitivity: Optional[Union[str, VadSensitivity]] = None
-        vad_sensitivity_str = data.get("vad_sensitivity")
-        if vad_sensitivity_str is not None:
+        vad_sensitivity: Optional[Union[str, VadSensitivity]] = event.data.get(
+            "vad_sensitivity"
+        )
+        if vad_sensitivity is not None:
             try:
-                vad_sensitivity = VadSensitivity(vad_sensitivity_str)
+                vad_sensitivity = VadSensitivity(vad_sensitivity)
             except ValueError:
-                vad_sensitivity = vad_sensitivity_str
+                # Leave original value
+                pass
 
         return Transcribe(
-            name=data.get("name"),
-            language=data.get("language"),
-            context=data.get("context"),
+            name=event.data.get("name"),
+            language=event.data.get("language"),
+            context=event.data.get("context"),
             vad_sensitivity=vad_sensitivity,
-            transcript_names=data.get("transcript_names"),
-            transcript_terms=data.get("transcript_terms"),
+            transcript_names=event.data.get("transcript_names"),
+            transcript_terms=event.data.get("transcript_terms"),
         )
 
 
+# Generated from spec/asr.yaml by script/generate
 @dataclass
 class TranscriptStart(Eventable):
     """Streaming transcription response from ASR system"""
@@ -168,10 +169,11 @@ class TranscriptStart(Eventable):
             return TranscriptStart()
 
         return TranscriptStart(
-            context=event.data.get("context"), language=event.data.get("language")
+            language=event.data.get("language"), context=event.data.get("context")
         )
 
 
+# Generated from spec/asr.yaml by script/generate
 @dataclass
 class TranscriptChunk(Eventable):
     """Streaming transcription response from ASR system"""
@@ -195,6 +197,7 @@ class TranscriptChunk(Eventable):
         return TranscriptChunk(text=event.data["text"])
 
 
+# Generated from spec/asr.yaml by script/generate
 @dataclass
 class TranscriptStop(Eventable):
     """End of streaming transcription response from ASR system"""

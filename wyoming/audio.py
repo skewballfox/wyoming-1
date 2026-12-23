@@ -22,6 +22,7 @@ _START_TYPE = "audio-start"
 _STOP_TYPE = "audio-stop"
 
 
+# Generated from spec/audio.yaml by script/generate
 @dataclass
 class AudioFormat(DataClassJsonMixin):
     """Base class for events with audio format information."""
@@ -36,6 +37,7 @@ class AudioFormat(DataClassJsonMixin):
     """Mono = 1"""
 
 
+# Generated from spec/audio.yaml by script/generate
 @dataclass
 class AudioChunk(AudioFormat, Eventable):
     """Chunk of raw PCM audio."""
@@ -85,6 +87,7 @@ class AudioChunk(AudioFormat, Eventable):
         return int(self.seconds * 1_000)
 
 
+# Generated from spec/audio.yaml by script/generate
 @dataclass
 class AudioStart(AudioFormat, Eventable):
     """Audio stream has started."""
@@ -117,6 +120,7 @@ class AudioStart(AudioFormat, Eventable):
         )
 
 
+# Generated from spec/audio.yaml by script/generate
 @dataclass
 class AudioStop(Eventable):
     """Audio stream has stopped."""
@@ -129,10 +133,7 @@ class AudioStop(Eventable):
         return event_type == _STOP_TYPE
 
     def event(self) -> Event:
-        return Event(
-            type=_STOP_TYPE,
-            data={"timestamp": self.timestamp},
-        )
+        return Event(type=_STOP_TYPE, data={"timestamp": self.timestamp})
 
     @staticmethod
     def from_event(event: Event) -> "AudioStop":

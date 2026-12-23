@@ -13,6 +13,7 @@ _INFO_TYPE = "info"
 _SELECT_PROGRAM_TYPE = "select-program"
 
 
+# Generated from spec/info.yaml by script/generate
 @dataclass
 class Describe(Eventable):
     """Request info message."""
@@ -29,6 +30,7 @@ class Describe(Eventable):
         return Describe()
 
 
+# Generated from spec/info.yaml by script/generate
 @dataclass
 class SelectProgram(Eventable):
     """Select which program handles this connection.
@@ -60,6 +62,7 @@ class SelectProgram(Eventable):
         return SelectProgram(name=event.data["name"])
 
 
+# Generated from spec/info.yaml by script/generate
 @dataclass
 class Attribution(DataClassJsonMixin):
     """Attribution for an artifact."""
@@ -71,6 +74,7 @@ class Attribution(DataClassJsonMixin):
     """Where it's from."""
 
 
+# Generated from spec/info.yaml by script/generate
 @dataclass
 class Artifact(DataClassJsonMixin):
     """Information about a service, model, etc.."""
@@ -94,6 +98,7 @@ class Artifact(DataClassJsonMixin):
 # -----------------------------------------------------------------------------
 
 
+# Generated from spec/info.yaml by script/generate
 @dataclass
 class AsrModel(Artifact):
     """Speech-to-text model."""
@@ -102,6 +107,7 @@ class AsrModel(Artifact):
     """List of supported model languages."""
 
 
+# Generated from spec/info.yaml by script/generate
 @dataclass
 class AsrProgram(Artifact):
     """Speech-to-text service."""
@@ -125,6 +131,7 @@ class AsrProgram(Artifact):
 # -----------------------------------------------------------------------------
 
 
+# Generated from spec/info.yaml by script/generate
 @dataclass
 class TtsVoiceSpeaker(DataClassJsonMixin):
     """Individual speaker in a multi-speaker voice."""
@@ -133,6 +140,7 @@ class TtsVoiceSpeaker(DataClassJsonMixin):
     """Name/id of speaker."""
 
 
+# Generated from spec/info.yaml by script/generate
 @dataclass
 class TtsVoice(Artifact):
     """Text-to-speech voice."""
@@ -144,6 +152,7 @@ class TtsVoice(Artifact):
     """List of individual speakers in the voice."""
 
 
+# Generated from spec/info.yaml by script/generate
 @dataclass
 class TtsProgram(Artifact):
     """Text-to-speech service."""
@@ -158,6 +167,7 @@ class TtsProgram(Artifact):
 # -----------------------------------------------------------------------------
 
 
+# Generated from spec/info.yaml by script/generate
 @dataclass
 class HandleModel(Artifact):
     """Intent handling model."""
@@ -166,6 +176,7 @@ class HandleModel(Artifact):
     """List of supported languages in the model."""
 
 
+# Generated from spec/info.yaml by script/generate
 @dataclass
 class HandleProgram(Artifact):
     """Intent handling service."""
@@ -183,6 +194,7 @@ class HandleProgram(Artifact):
 # -----------------------------------------------------------------------------
 
 
+# Generated from spec/info.yaml by script/generate
 @dataclass
 class WakeModel(Artifact):
     """Wake word detection model."""
@@ -194,6 +206,7 @@ class WakeModel(Artifact):
     """Wake up phrase used by the model."""
 
 
+# Generated from spec/info.yaml by script/generate
 @dataclass
 class WakeProgram(Artifact):
     """Wake word detection service."""
@@ -205,6 +218,7 @@ class WakeProgram(Artifact):
 # -----------------------------------------------------------------------------
 
 
+# Generated from spec/info.yaml by script/generate
 @dataclass
 class IntentModel(Artifact):
     """Intent recognition model."""
@@ -213,6 +227,7 @@ class IntentModel(Artifact):
     """List of languages supported by the model."""
 
 
+# Generated from spec/info.yaml by script/generate
 @dataclass
 class IntentProgram(Artifact):
     """Intent recognition service."""
@@ -224,6 +239,7 @@ class IntentProgram(Artifact):
 # -----------------------------------------------------------------------------
 
 
+# Generated from spec/info.yaml by script/generate
 @dataclass
 class Satellite(Artifact):
     """Satellite information."""
@@ -247,6 +263,7 @@ class Satellite(Artifact):
 # -----------------------------------------------------------------------------
 
 
+# Generated from spec/info.yaml by script/generate
 @dataclass
 class MicProgram(Artifact):
     """Microphone information."""
@@ -258,6 +275,7 @@ class MicProgram(Artifact):
 # -----------------------------------------------------------------------------
 
 
+# Generated from spec/info.yaml by script/generate
 @dataclass
 class SndProgram(Artifact):
     """Sound output information."""
@@ -269,6 +287,7 @@ class SndProgram(Artifact):
 # -----------------------------------------------------------------------------
 
 
+# Generated from spec/info.yaml by script/generate
 @dataclass
 class Info(Eventable):
     """Response to describe message with information about available services, models, etc."""
@@ -303,15 +322,14 @@ class Info(Eventable):
 
     def event(self) -> Event:
         data: Dict[str, Any] = {
-            "asr": [p.to_dict() for p in self.asr],
-            "tts": [p.to_dict() for p in self.tts],
-            "handle": [p.to_dict() for p in self.handle],
-            "intent": [p.to_dict() for p in self.intent],
-            "wake": [p.to_dict() for p in self.wake],
-            "mic": [p.to_dict() for p in self.mic],
-            "snd": [p.to_dict() for p in self.snd],
+            "asr": [item.to_dict() for item in self.asr],
+            "tts": [item.to_dict() for item in self.tts],
+            "handle": [item.to_dict() for item in self.handle],
+            "intent": [item.to_dict() for item in self.intent],
+            "wake": [item.to_dict() for item in self.wake],
+            "mic": [item.to_dict() for item in self.mic],
+            "snd": [item.to_dict() for item in self.snd],
         }
-
         if self.satellite is not None:
             data["satellite"] = self.satellite.to_dict()
 
@@ -325,12 +343,16 @@ class Info(Eventable):
             satellite = Satellite.from_dict(satellite_data)
 
         return Info(
-            asr=[AsrProgram.from_dict(d) for d in event.data.get("asr", [])],
-            tts=[TtsProgram.from_dict(d) for d in event.data.get("tts", [])],
-            handle=[HandleProgram.from_dict(d) for d in event.data.get("handle", [])],
-            intent=[IntentProgram.from_dict(d) for d in event.data.get("intent", [])],
-            wake=[WakeProgram.from_dict(d) for d in event.data.get("wake", [])],
-            mic=[MicProgram.from_dict(d) for d in event.data.get("mic", [])],
-            snd=[SndProgram.from_dict(d) for d in event.data.get("snd", [])],
+            asr=[AsrProgram.from_dict(item) for item in event.data.get("asr", [])],
+            tts=[TtsProgram.from_dict(item) for item in event.data.get("tts", [])],
+            handle=[
+                HandleProgram.from_dict(item) for item in event.data.get("handle", [])
+            ],
+            intent=[
+                IntentProgram.from_dict(item) for item in event.data.get("intent", [])
+            ],
+            wake=[WakeProgram.from_dict(item) for item in event.data.get("wake", [])],
+            mic=[MicProgram.from_dict(item) for item in event.data.get("mic", [])],
+            snd=[SndProgram.from_dict(item) for item in event.data.get("snd", [])],
             satellite=satellite,
         )

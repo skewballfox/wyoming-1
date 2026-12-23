@@ -8,6 +8,7 @@ from .event import Event, Eventable
 _ERROR_TYPE = "error"
 
 
+# Generated from spec/common.yaml by script/generate
 @dataclass
 class Error(Eventable):
     """Error with text and an optional code."""

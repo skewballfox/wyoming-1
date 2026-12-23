@@ -13,6 +13,7 @@ _HANDLED_CHUNK_TYPE = "handled-chunk"
 _HANDLED_STOP_TYPE = "handled-stop"
 
 
+# Generated from spec/handle.yaml by script/generate
 @dataclass
 class Handled(Eventable):
     """Result of successful intent handling."""
@@ -59,6 +60,7 @@ class Handled(Eventable):
         )
 
 
+# Generated from spec/handle.yaml by script/generate
 @dataclass
 class NotHandled(Eventable):
     """Result of intent handling failure."""
@@ -92,6 +94,7 @@ class NotHandled(Eventable):
         )
 
 
+# Generated from spec/handle.yaml by script/generate
 @dataclass
 class HandledStart(Eventable):
     """Start of streaming result of successful intent handling."""
@@ -118,6 +121,7 @@ class HandledStart(Eventable):
         return HandledStart(context=event.data.get("context"))
 
 
+# Generated from spec/handle.yaml by script/generate
 @dataclass
 class HandledChunk(Eventable):
     """Response chunk of streaming result of successful intent handling."""
@@ -137,9 +141,10 @@ class HandledChunk(Eventable):
         return HandledChunk(text=event.data["text"])
 
 
+# Generated from spec/handle.yaml by script/generate
 @dataclass
 class HandledStop(Eventable):
-    """End of streaming sesult of successful intent handling."""
+    """End of streaming result of successful intent handling."""
 
     @staticmethod
     def is_type(event_type: str) -> bool:
